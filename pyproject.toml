@@ -1,0 +1,19 @@
+[project]
+name = "toneleak"
+version = "0.1.0"
+description = "Benchmarking performance and source leakage in neural guitar-tone representations"
+requires-python = ">=3.11"
+dependencies = [
+  "jupyterlab",
+  "librosa",
+  "matplotlib",
+  "numpy",
+  "pandas",
+  "scikit-learn",
+  "soundfile",
+  "torch",
+  "torchaudio",
+]
+
+[tool.ruff]
+line-length = 100

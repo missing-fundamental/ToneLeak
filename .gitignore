@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+*.py[cod]
+
+# Generated artifacts and large audio files
+outputs/**
+!outputs/.gitkeep
+data/**/*.wav
+data/**/*.flac
+data/**/*.mp3
+data/**/*.pt
+data/**/*.pth
