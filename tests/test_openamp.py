@@ -7,9 +7,17 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+import torch
+from torch import nn
 
 from toneleak.manifest import ManifestRecord
-from toneleak.openamp import SAMPLE_RATE, _load_segment, matched_di_records
+from toneleak.openamp import (
+    SAMPLE_RATE,
+    OpenAmpError,
+    _load_segment,
+    matched_di_records,
+    process_with_condition,
+)
 
 
 def record(sample_id: str, player_id: str, content_id: str, tone_id: str = "di"):
@@ -53,6 +61,17 @@ class OpenAmpAdapterTests(unittest.TestCase):
         self.assertEqual(len(audio), SAMPLE_RATE + crop_samples)
         self.assertTrue(np.all(audio[:crop_samples] == 0.0))
         self.assertGreater(np.mean(audio[crop_samples:]), 0.99)
+
+    def test_explicit_condition_validates_shapes(self) -> None:
+        class DummyModel(nn.Module):
+            def __init__(self) -> None:
+                super().__init__()
+                self.first_conv = nn.Identity()
+                self.blocks = nn.ModuleList()
+                self.last_conv = nn.Identity()
+
+        with self.assertRaisesRegex(OpenAmpError, "audio must have shape"):
+            process_with_condition(DummyModel(), torch.zeros(1, 10), torch.zeros(1, 2))
 
 
 if __name__ == "__main__":

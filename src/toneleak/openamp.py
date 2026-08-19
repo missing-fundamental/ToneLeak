@@ -144,6 +144,36 @@ def _load_fx_encoder(root: Path, *, compute_device: str = "cpu"):
     return model
 
 
+def device_conditions(model, device_ids: Sequence[int], *, compute_device: str = "cpu"):
+    """Return the continuous conditions used internally for OpenAmp device IDs."""
+
+    try:
+        import torch
+    except ImportError as error:
+        raise OpenAmpError("OpenAmp inference requires torch") from error
+
+    ids = torch.as_tensor(device_ids, dtype=torch.long, device=compute_device)
+    conditions = model.emb(ids)
+    if model.emb_proj:
+        conditions = model.projector(conditions)
+    return conditions
+
+
+def process_with_condition(model, audio, condition):
+    """Run the public universal amp with an explicitly supplied condition tensor."""
+
+    if audio.ndim != 3 or audio.shape[1] != 1:
+        raise OpenAmpError("audio must have shape (batch, 1, samples)")
+    if condition.ndim != 2 or condition.shape[0] != audio.shape[0]:
+        raise OpenAmpError("condition must have shape (batch, condition_dimension)")
+    hidden = model.first_conv(audio)
+    skip = 0
+    for block in model.blocks:
+        hidden, contribution = block(hidden, condition)
+        skip += contribution
+    return model.last_conv(skip)
+
+
 def _load_segment(
     record: ManifestRecord,
     *,

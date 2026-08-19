@@ -18,6 +18,7 @@ dependencies = [
 toneleak-manifest = "toneleak.manifest:main"
 toneleak-openamp = "toneleak.openamp:main"
 toneleak-representation = "toneleak.representation:main"
+toneleak-causal = "toneleak.causal:main"
 
 [tool.ruff]
 line-length = 100

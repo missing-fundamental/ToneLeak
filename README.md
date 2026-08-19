@@ -13,7 +13,7 @@ uses the output of a real or deterministic effect applied to the exact same DI p
 counterfactual ground truth. A learned model is penalized only when it changes performance
 cues beyond the changes produced by that target effect itself.
 
-## Pilot result
+## Pilot results
 
 We matched 340 Guitar-TECHS contents across two source combinations, rendered 680 DI excerpts
 through the same clean, crunch, and high-gain OpenAmp models, and audited 2,040 published
@@ -28,11 +28,30 @@ through the same clean, crunch, and high-gain OpenAmp models, and audited 2,040 
 Within a fixed tone, source-combination balanced accuracy remains 100.0% for clean, 95.3% for
 crunch, and 94.3% for high gain. This establishes that the public representation is highly
 tone-informative but not source-invariant. Guitar-TECHS confounds player, guitar, pickup, and
-session, so this is **not** yet evidence of pure performer leakage or audible output harm.
+session, so this is **not** evidence of pure performer leakage.
 
-- [Read the three-page pilot preprint](output/pdf/ToneLeak-preprint.pdf)
-- [Read the full result report](reports/PILOT-003.md)
-- [Inspect the machine-readable summary](results/pilot-003.json)
+We then built a frozen public OpenAmp-Ref bridge and ran a held-out causal reference swap:
+40 balanced query DIs, three fixed intended tones, and paired P1/P2 references from a different
+matched content. Changing only the reference source changed the output despite an identical
+query and tone target.
+
+| Raw-reference swap discrepancy | Mean | Bootstrap 95% CI |
+|---|---:|---:|
+| Log-spectral RMSE | **0.538** | [0.461, 0.627] |
+| Onset-envelope RMSE | **0.178** | [0.158, 0.199] |
+| RMS-envelope RMSE | **3.78 dB** | [3.17, 4.42] |
+| Dynamic-range error | **3.93 dB** | [3.21, 4.69] |
+
+Projecting five source-predictive dimensions reduced held-out source BA from 82.6% to 47.3%
+and reduced swap RMS error by 15.6%, but increased same-DI target errors by 51--82% on the
+spectral, onset, and RMS measures. It is therefore **not** a successful mitigation. A
+tone-centroid control removed reference sensitivity and improved target fidelity, but it is a
+closed-set oracle for these three known tones, not a zero-shot solution.
+
+- [Read the updated pilot preprint](output/pdf/ToneLeak-preprint.pdf)
+- [Read Pilot 004: causal reference swap](reports/PILOT-004.md)
+- [Inspect Pilot 004 machine-readable results](results/pilot-004.json)
+- [Read Pilot 003: representation audit](reports/PILOT-003.md)
 
 ## Research question
 
@@ -109,6 +128,13 @@ PYTHONPATH=src .venv/bin/python -m toneleak.openamp encode \
 PYTHONPATH=src .venv/bin/python -m toneleak.representation \
   outputs/features/guitar-techs-p1-p2-openamp-fx.npz \
   outputs/reports/guitar-techs-p1-p2-openamp-fx-audit.json
+
+PYTHONPATH=src .venv/bin/python -m toneleak.causal \
+  outputs/manifests/guitar-techs-p1-p2-matched-di.csv \
+  outputs/manifests/guitar-techs-p1-p2-openamp.csv \
+  outputs/features/guitar-techs-p1-p2-openamp-fx.npz \
+  results/pilot-004.json \
+  --openamp-root /path/to/OpenAmp
 ```
 
 ## Project structure

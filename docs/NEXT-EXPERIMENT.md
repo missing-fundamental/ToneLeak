@@ -1,5 +1,10 @@
 # Next Decisive Experiment
 
+> Status (2026-08-19): the OpenAmp-Ref fallback below has now been implemented as Pilot 004.
+> It found reference-sensitive output, but the source-subspace projection damaged target
+> fidelity. See [`reports/PILOT-004.md`](../reports/PILOT-004.md). The preferred published-model
+> replication and perceptual validation remain future work.
+
 ## Why Pilot 003 is not the paper yet
 
 Pilot 003 establishes useful tone information and unintended source information in a public
