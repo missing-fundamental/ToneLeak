@@ -59,9 +59,13 @@ negative result rather than claiming harm.
 **Status (2026-08-19): reference sensitivity observed in both model families.** Matched-source
 reference swaps change held-out outputs in the frozen-amp bridge (Pilots 004–005) and in an
 end-to-end trained, directly reference-conditioned FiLM-GCN (Pilot 006), with cluster-bootstrap
-intervals excluding zero on the four stable metrics. The linear source-subspace projection
-fails as a mitigation in every pilot so far: it removes linear decodability but degrades target
-fidelity and does not consistently reduce swap discrepancy.
+intervals excluding zero on the four stable metrics. Pilot 007 retrained the FiLM-GCN under
+each mitigation and sharpened the picture: the linear source-subspace projection is costless
+when trained in (it even slightly improves fidelity) but leaves the swap effect statistically
+unchanged, so the behavioral leakage travels through nonlinearly encoded reference information;
+full tone-centroid invariance eliminates the effect with the best fidelity, but only because
+this task's tone set is closed. The remaining H4 question is a mitigation that cuts nonlinear
+source information while preserving open-set tone generalization.
 
 ## Twelve-week path
 

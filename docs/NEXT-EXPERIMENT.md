@@ -9,6 +9,10 @@
 > bridge with an end-to-end trained, directly reference-conditioned PyNeuralFx FiLM-GCN and
 > reproduced both findings — non-zero reference-swap effects and a failing source-subspace
 > projection — on held-out contents; see [`reports/PILOT-006.md`](../reports/PILOT-006.md).
+> Pilot 007 retrained that FiLM-GCN under each mitigation: training-time projection restores
+> full fidelity yet leaves the swap effect intact (linear decodability and behavioral leakage
+> dissociate), while closed-set tone-centroid invariance removes the effect with the best
+> fidelity; see [`reports/PILOT-007.md`](../reports/PILOT-007.md).
 > The preferred published-model replication and perceptual validation remain future work.
 
 ## Why Pilot 003 is not the paper yet

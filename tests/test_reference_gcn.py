@@ -13,6 +13,7 @@ from toneleak.reference_gcn import (
     SAMPLE_RATE,
     _intervene_conditions,
     _loss,
+    _source_directions,
     _standardize,
     aligned_chunk,
 )
@@ -65,6 +66,21 @@ class ReferenceGCNTests(unittest.TestCase):
     def test_training_loss_is_zero_for_identical_audio(self) -> None:
         audio = torch.randn(3, 1, 128)
         self.assertEqual(float(_loss(audio, audio)), 0.0)
+
+    def test_source_directions_are_orthonormal_and_projectable(self) -> None:
+        rng = np.random.default_rng(0)
+        features = rng.normal(size=(40, 6)).astype(np.float32)
+        sources = np.asarray(["p1", "p2"] * 20)
+        features[sources == "p2", 0] += 3.0
+        fit = np.ones(40, dtype=bool)
+        directions = _source_directions(features, sources, fit, dimensions=2)
+        self.assertEqual(directions.shape, (2, 6))
+        self.assertTrue(np.allclose(directions @ directions.T, np.eye(2), atol=1e-5))
+        tones = np.asarray(["a"] * 40)
+        projected = _intervene_conditions(
+            features, tones, fit, directions, "source_projected"
+        )
+        self.assertTrue(np.allclose(projected @ directions.T, 0.0, atol=1e-4))
 
     def test_interventions_remove_direction_or_replace_with_tone_centroid(self) -> None:
         features = np.asarray([[1.0, 2.0], [3.0, 2.0], [5.0, 6.0]], dtype=np.float32)

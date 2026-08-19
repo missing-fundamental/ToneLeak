@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
@@ -86,11 +87,30 @@ def _read_mono_window(path: Path, start_frame: int, frames: int) -> np.ndarray:
     return np.pad(mono, (left_padding, right_padding)).astype(np.float32, copy=False)
 
 
+def _load_segment_retrying(
+    record: ManifestRecord, *, attempts: int = 3
+) -> tuple[np.ndarray, int]:
+    """Retry transient filesystem failures so hour-long runs survive brief I/O stalls."""
+
+    for attempt in range(1, attempts + 1):
+        try:
+            return _load_segment(record)
+        except sf.LibsndfileError:
+            if attempt == attempts:
+                raise
+            print(
+                f"retrying audio load ({attempt}/{attempts}): {record.wet_path}",
+                flush=True,
+            )
+            time.sleep(float(attempt))
+    raise AssertionError("unreachable")
+
+
 @lru_cache(maxsize=128)
 def _record_audio(record: ManifestRecord) -> np.ndarray:
     """Load a manifest interval through the shared 44.1-kHz alignment path."""
 
-    return _load_segment(record)[0]
+    return _load_segment_retrying(record)[0]
 
 
 def _slice_padded(audio: np.ndarray, start: int, frames: int) -> np.ndarray:
@@ -321,6 +341,8 @@ def train(
     patience: int = 6,
     max_train_batches: int | None = None,
     max_validation_batches: int | None = None,
+    condition_mode: str = "raw",
+    source_dimensions: int = 5,
     seed: int = 20260819,
 ) -> dict[str, object]:
     """Train a content-disjoint FiLM-GCN on unpaired same-tone reference embeddings."""
@@ -329,6 +351,8 @@ def train(
 
     if epochs < 1 or batch_size < 1 or chunk_samples < 1:
         raise ValueError("epochs, batch_size, and chunk_samples must be positive")
+    if condition_mode not in INTERVENTION_MODES:
+        raise ValueError(f"unknown condition mode: {condition_mode}")
     compute_device = _resolve_device(compute_device)
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
@@ -341,6 +365,7 @@ def train(
         features = archive["features"]
         sample_ids = archive["sample_id"]
         tone_ids = archive["tone_id"]
+        source_ids = archive["player_id"]
         content_ids = archive["content_id"]
         technique_ids = archive["technique_id"]
 
@@ -354,6 +379,14 @@ def train(
     validation_mask = outer_train & np.isin(content_ids, list(validation_contents))
     fit_mask = outer_train & ~validation_mask
     standardized, feature_mean, feature_scale = _standardize(features, fit_mask)
+    directions = np.empty((0, standardized.shape[1]), dtype=np.float32)
+    if condition_mode != "raw":
+        directions = _source_directions(
+            standardized, source_ids, fit_mask, dimensions=source_dimensions
+        )
+        standardized = _intervene_conditions(
+            standardized, tone_ids, fit_mask, directions, condition_mode
+        )
     fit_indices = np.flatnonzero(fit_mask)
     validation_indices = np.flatnonzero(validation_mask)
     fit_references = _reference_candidates(tone_ids, content_ids, fit_mask)
@@ -468,6 +501,8 @@ def train(
                     "openamp_commit": OPENAMP_COMMIT,
                     "best_epoch": best_epoch,
                     "best_validation_loss": best_validation,
+                    "condition_mode": condition_mode,
+                    "source_directions": directions,
                     "seed": seed,
                 },
                 checkpoint,
@@ -502,6 +537,8 @@ def train(
             "validation_examples": len(validation_indices),
             "chunk_samples": chunk_samples,
             "batch_size": batch_size,
+            "condition_mode": condition_mode,
+            "removed_source_dimensions": len(directions),
             "seed": seed,
         },
         "training": {
@@ -570,8 +607,16 @@ def evaluate(
     mean = np.asarray(state["feature_mean"])
     scale = np.asarray(state["feature_scale"])
     standardized = ((features - mean) / scale).astype(np.float32)
-    directions = _source_directions(
-        standardized, source_ids, fit_mask, dimensions=source_dimensions
+    trained_condition_mode = str(state.get("condition_mode", "raw"))
+    stored_directions = np.asarray(
+        state.get("source_directions", np.empty((0, standardized.shape[1])))
+    ).astype(np.float32)
+    directions = (
+        stored_directions
+        if len(stored_directions)
+        else _source_directions(
+            standardized, source_ids, fit_mask, dimensions=source_dimensions
+        )
     )
     conditions = {
         mode: _intervene_conditions(
@@ -579,6 +624,9 @@ def evaluate(
         )
         for mode in INTERVENTION_MODES
     }
+    if trained_condition_mode != "raw":
+        # The "raw" slot audits the deployed pipeline the checkpoint was trained with.
+        conditions["raw"] = conditions[trained_condition_mode]
 
     source_labels = (source_ids == sources[1]).astype(int)
     test_mask = ~outer_train
@@ -658,7 +706,9 @@ def evaluate(
                         batch, torch.from_numpy(stacked_conditions).to(compute_device)
                     )
                     output = prediction[:, 0].detach().cpu().numpy().astype(np.float32)
-                    target, _ = _load_segment(target_by_key[(query.dry_id, tone)])
+                    target, _ = _load_segment_retrying(
+                        target_by_key[(query.dry_id, tone)]
+                    )
                     include_vibrato = query.technique_id == "vibrato"
                     if rotation == 1:
                         dry_errors.append(
@@ -746,6 +796,7 @@ def evaluate(
             "pyneuralfx_commit": PYNEURALFX_COMMIT,
             "openamp_commit": OPENAMP_COMMIT,
             "checkpoint_best_epoch": int(state["best_epoch"]),
+            "trained_condition_mode": trained_condition_mode,
             "compute_device": compute_device,
         },
         "design": {
@@ -791,6 +842,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-train-batches", type=int)
     parser.add_argument("--max-validation-batches", type=int)
     parser.add_argument("--evaluate", action="store_true")
+    parser.add_argument("--condition-mode", choices=INTERVENTION_MODES, default="raw")
     parser.add_argument("--per-source-technique", type=int, default=2)
     parser.add_argument("--reference-rotations", type=int, default=2)
     parser.add_argument("--source-dimensions", type=int, default=5)
@@ -829,6 +881,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             patience=args.patience,
             max_train_batches=args.max_train_batches,
             max_validation_batches=args.max_validation_batches,
+            condition_mode=args.condition_mode,
+            source_dimensions=args.source_dimensions,
         )
     print(json.dumps(report, indent=2))
     return 0
