@@ -5,8 +5,11 @@
 > fidelity. Pilot 005 reproduced the stable output effects across four reference rotations
 > after training-only hyperparameter selection. See
 > [`reports/PILOT-004.md`](../reports/PILOT-004.md) and
-> [`reports/PILOT-005.md`](../reports/PILOT-005.md). The preferred published-model replication
-> and perceptual validation remain future work.
+> [`reports/PILOT-005.md`](../reports/PILOT-005.md). Pilot 006 then replaced the frozen-amp
+> bridge with an end-to-end trained, directly reference-conditioned PyNeuralFx FiLM-GCN and
+> reproduced both findings — non-zero reference-swap effects and a failing source-subspace
+> projection — on held-out contents; see [`reports/PILOT-006.md`](../reports/PILOT-006.md).
+> The preferred published-model replication and perceptual validation remain future work.
 
 ## Why Pilot 003 is not the paper yet
 

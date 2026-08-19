@@ -19,6 +19,7 @@ toneleak-manifest = "toneleak.manifest:main"
 toneleak-openamp = "toneleak.openamp:main"
 toneleak-representation = "toneleak.representation:main"
 toneleak-causal = "toneleak.causal:main"
+toneleak-reference-gcn = "toneleak.reference_gcn:main"
 
 [tool.ruff]
 line-length = 100

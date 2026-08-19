@@ -56,6 +56,13 @@ Continue to mitigation experiments if leakage is associated with output errors b
 render. If representation leakage is present but has no behavioral consequence, report that
 negative result rather than claiming harm.
 
+**Status (2026-08-19): reference sensitivity observed in both model families.** Matched-source
+reference swaps change held-out outputs in the frozen-amp bridge (Pilots 004–005) and in an
+end-to-end trained, directly reference-conditioned FiLM-GCN (Pilot 006), with cluster-bootstrap
+intervals excluding zero on the four stable metrics. The linear source-subspace projection
+fails as a mitigation in every pilot so far: it removes linear decodability but degrades target
+fidelity and does not consistently reduce swap discrepancy.
+
 ## Twelve-week path
 
 1. **Weeks 1–2:** obtain a small factorial subset; validate metadata and paired renders.
