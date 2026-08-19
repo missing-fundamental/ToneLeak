@@ -953,6 +953,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--evaluate", action="store_true")
     parser.add_argument("--condition-mode", choices=INTERVENTION_MODES, default="raw")
     parser.add_argument("--adversary-weight", type=float, default=0.0)
+    parser.add_argument("--seed", type=int, default=20260819)
     parser.add_argument("--per-source-technique", type=int, default=2)
     parser.add_argument("--reference-rotations", type=int, default=2)
     parser.add_argument("--source-dimensions", type=int, default=5)
@@ -994,6 +995,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             condition_mode=args.condition_mode,
             source_dimensions=args.source_dimensions,
             adversary_weight=args.adversary_weight,
+            seed=args.seed,
         )
     print(json.dumps(report, indent=2))
     return 0

@@ -1,23 +1,49 @@
 # ToneLeak
 
-> **ToneLeak: Does Guitar Tone Transfer Steal Your Touch?**
+> **ToneLeak: Why Linear Disentanglement Fails in Reference-Conditioned Guitar Tone Models**
 >
-> Counterfactual Auditing and Control of Performance Leakage in Guitar Tone Models
+> A counterfactual auditing methodology for source leakage in reference conditioning
 
-ToneLeak tests whether a guitar-tone model changes only the requested production tone, or
-also changes performance attributes that should remain attributable to the source player:
-bends, vibrato, articulation, pick attack, and dynamics.
+ToneLeak audits whether reference-conditioned guitar-tone models react to *who recorded the
+reference* when the query performance and the intended tone are held fixed — and why the
+standard linear-disentanglement mitigation does not stop it. The audit methodology is the
+contribution: paired reference swaps against deterministic same-DI counterfactual renders,
+with pre-registered decision gates and machine-readable claim boundaries.
 
-The project does **not** assume that tone and touch are acoustically independent. Instead, it
-uses the output of a real or deterministic effect applied to the exact same DI performance as
-counterfactual ground truth. A learned model is penalized only when it changes performance
-cues beyond the changes produced by that target effect itself.
+## Central finding: linear decodability and behavioral leakage dissociate
 
-## Pilot results
+In an end-to-end FiLM-GCN trained on public components (Pilots 006–007), removing every
+linearly source-predictive direction from the conditioning embedding **at training time**:
 
-We matched 340 Guitar-TECHS contents across two source combinations, rendered 680 DI excerpts
-through the same clean, crunch, and high-gain OpenAmp models, and audited 2,040 published
-64-dimensional Fx embeddings.
+- drops a held-out linear source probe from 82.6% to 42.5% balanced accuracy (chance);
+- costs nothing — the projected model slightly *improves* all four stable fidelity metrics;
+- and leaves the behavioral reference-swap effect statistically unchanged
+  (log-spectral 0.352 → 0.346; onset 0.119 → 0.111; every 95% CI excludes zero).
+
+The mechanism is measurable: an MLP probe still decodes the source at **94.2%** from the very
+same linearly-cleaned embeddings (95.4% raw). Linear projection erases the linear *view* of
+the source information, not the information itself, and the generator keeps using what
+remains. An online DANN-style adversary at the FiLM layer fails the same way (Pilot 008): it
+drives its own training accuracy to chance while a freshly fit post-hoc probe still reads
+90.6%.
+
+Two further results calibrate the claim. Inference-time projection applied to a raw-trained
+model *does* look catastrophic (+40–80% fidelity loss, Pilots 004–005) — that failure is a
+train/test mismatch artifact, which Pilot 007 corrects. And a tone-centroid condition removes
+the swap effect entirely with the best fidelity of all — but only because this task's tone set
+is closed; it is not a zero-shot mitigation.
+
+| Held-out audit (96 swap units) | Raw | Linearly projected (trained-in) | Tone centroid |
+|---|---:|---:|---:|
+| Linear source probe | 82.6% | 42.5% | 50.0% |
+| MLP source probe | 95.4% | **94.2%** | 50.0% |
+| Swap onset-envelope RMSE | 0.119 | 0.111 | 0.0 |
+| Target log-spectral RMSE | 0.908 | 0.845 | 0.723 |
+
+## Supporting result: the representation is tone-useful but source-decodable
+
+340 matched Guitar-TECHS contents across two source combinations, rendered through identical
+clean/crunch/high-gain OpenAmp models, give 2,040 published 64-D Fx embeddings (Pilot 003):
 
 | Grouped linear probe | Chance BA | Raw embedding | L2-normalized |
 |---|---:|---:|---:|
@@ -25,37 +51,28 @@ through the same clean, crunch, and high-gain OpenAmp models, and audited 2,040 
 | Source combination | 50.0% | **87.3%** | **91.2%** |
 | Playing technique | 25.0% | **68.4%** | **68.5%** |
 
-Within a fixed tone, source-combination balanced accuracy remains 100.0% for clean, 95.3% for
-crunch, and 94.3% for high gain. This establishes that the public representation is highly
-tone-informative but not source-invariant. Guitar-TECHS confounds player, guitar, pickup, and
-session, so this is **not** evidence of pure performer leakage.
+## Standing limitations (read before citing)
 
-We then built a frozen public OpenAmp-Ref bridge and ran a held-out causal reference swap:
-40 balanced query DIs, three fixed intended tones, and paired P1/P2 references from different
-matched contents. A robustness audit selects bridge regularization inside the training set and
-uses four non-self reference-content rotations, for 480 swaps over 120 query-tone clusters.
-Changing only the reference source changes the output despite an identical query and tone
-target.
+- **Sources are recording setups, not players.** Guitar-TECHS confounds player, guitar,
+  pickup, and session; n = 2 source combinations. No claim about performer identity is made.
+- **Swap sensitivity is not yet harm.** A reference-conditioned model is *supposed* to react
+  to its reference. What is shown is that the reaction carries source information a linear
+  probe cannot see, and that in this closed-set task the model does not need it.
+- **Audited models are underfit** (validation ESR 0.29–0.63 vs 0.01–0.05 for production amp
+  models). A deeper-training and multi-seed sweep is in progress; conclusions may sharpen or
+  weaken.
+- **Touch metrics were rebuilt** with synthetic ground-truth validation (per-segment pYIN,
+  band-limited vibrato extent/rate, low-pass bend depth). Pitch and vibrato numbers from
+  Pilots 004–007 predate this validation and are deprecated; the stable claims use log
+  spectrum, onset envelope, RMS envelope, and dynamic range only. The dataset contains no
+  bent notes, so the bend metric is validated but not yet exercised on real data.
 
-| Raw-reference swap discrepancy | Mean | Bootstrap 95% CI |
-|---|---:|---:|
-| Log-spectral RMSE | **0.521** | [0.459, 0.589] |
-| Onset-envelope RMSE | **0.178** | [0.161, 0.195] |
-| RMS-envelope RMSE | **3.83 dB** | [3.28, 4.39] |
-| Dynamic-range error | **3.90 dB** | [3.34, 4.50] |
-
-Projecting five source-predictive dimensions reduced held-out source BA from 82.6% to 47.3%
-and reduced swap RMS error by 13.6%, but increased same-DI target errors by 53--78% on the
-spectral, onset, and RMS measures. It is therefore **not** a successful mitigation. A
-tone-centroid control removed reference sensitivity and improved target fidelity, but it is a
-closed-set oracle for these three known tones, not a zero-shot solution.
-
-- [Read the updated pilot preprint](output/pdf/ToneLeak-preprint.pdf)
-- [Read Pilot 005: robustness audit](reports/PILOT-005.md)
-- [Inspect Pilot 005 machine-readable results](results/pilot-005.json)
-- [Read Pilot 004: causal reference swap](reports/PILOT-004.md)
-- [Inspect Pilot 004 machine-readable results](results/pilot-004.json)
-- [Read Pilot 003: representation audit](reports/PILOT-003.md)
+- [Read the pilot preprint](output/pdf/ToneLeak-preprint.pdf) (predates the repositioning)
+- [Pilot 007: training-time mitigation](reports/PILOT-007.md)
+- [Pilot 006: directly conditioned FiLM-GCN](reports/PILOT-006.md)
+- [Pilot 005: robustness audit](reports/PILOT-005.md) ·
+  [Pilot 004: causal reference swap](reports/PILOT-004.md) ·
+  [Pilot 003: representation audit](reports/PILOT-003.md)
 
 ## Research question
 

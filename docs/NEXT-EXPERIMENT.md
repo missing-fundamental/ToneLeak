@@ -12,7 +12,12 @@
 > Pilot 007 retrained that FiLM-GCN under each mitigation: training-time projection restores
 > full fidelity yet leaves the swap effect intact (linear decodability and behavioral leakage
 > dissociate), while closed-set tone-centroid invariance removes the effect with the best
-> fidelity; see [`reports/PILOT-007.md`](../reports/PILOT-007.md).
+> fidelity; see [`reports/PILOT-007.md`](../reports/PILOT-007.md). Pilot 008 measured the
+> mechanism (MLP probes read ~94% source from linearly-cleaned embeddings) and showed a DANN
+> adversary fails the same way; see [`reports/PILOT-008.md`](../reports/PILOT-008.md).
+> The project has been repositioned around this dissociation result; the touch metrics were
+> rebuilt with synthetic ground-truth validation, and a deeper-training multi-seed sweep is
+> running to retire the underfit and single-seed caveats.
 > The preferred published-model replication and perceptual validation remain future work.
 
 ## Why Pilot 003 is not the paper yet

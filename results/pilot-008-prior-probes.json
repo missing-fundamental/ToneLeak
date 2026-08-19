@@ -1,0 +1,35 @@
+{
+  "raw_p006": {
+    "trained_condition_mode": "raw",
+    "deployed_condition_probe": {
+      "linear": 0.8260869565217391,
+      "mlp": 0.9541062801932367
+    },
+    "film_embedding_probe": {
+      "linear": 0.5120772946859904,
+      "mlp": 0.9323671497584541
+    }
+  },
+  "projected_p007": {
+    "trained_condition_mode": "source_projected",
+    "deployed_condition_probe": {
+      "linear": 0.4251207729468599,
+      "mlp": 0.9420289855072463
+    },
+    "film_embedding_probe": {
+      "linear": 0.5531400966183575,
+      "mlp": 0.9202898550724637
+    }
+  },
+  "centroid_p007": {
+    "trained_condition_mode": "tone_centroid",
+    "deployed_condition_probe": {
+      "linear": 0.5,
+      "mlp": 0.5
+    },
+    "film_embedding_probe": {
+      "linear": 0.5,
+      "mlp": 0.5
+    }
+  }
+}

@@ -64,8 +64,12 @@ each mitigation and sharpened the picture: the linear source-subspace projection
 when trained in (it even slightly improves fidelity) but leaves the swap effect statistically
 unchanged, so the behavioral leakage travels through nonlinearly encoded reference information;
 full tone-centroid invariance eliminates the effect with the best fidelity, but only because
-this task's tone set is closed. The remaining H4 question is a mitigation that cuts nonlinear
-source information while preserving open-set tone generalization.
+this task's tone set is closed. Pilot 008 measured the mechanism directly — an MLP probe still
+decodes the source at 94.2% from linearly-cleaned embeddings — and showed a DANN adversary at
+the FiLM layer fails the same way (online accuracy at chance, post-hoc probe 90.6%). The
+remaining H4 question is a mitigation that cuts MLP-decodable source information while
+preserving open-set tone generalization. All of this is subject to the underfit-model and
+single-seed caveats; a deeper-training, multi-seed sweep is in progress.
 
 ## Twelve-week path
 
