@@ -40,12 +40,12 @@ at 87.3\% overall and 94.3--100\% within fixed tones. After $\ell_2$ normalizati
 source accuracies are 99.8\% and 91.2\%, respectively. These results establish useful tone
 information and substantial nuisance information in the same representation. We then freeze a
 public reference-to-condition bridge and swap paired P1/P2 references while holding query DI
-and intended tone fixed. Across 120 held-out query--tone units, the swap changes RMS envelopes
-by 3.78 dB (95\% CI: 3.17--4.42) and onset envelopes by 0.178 (0.158--0.199). Projecting five
-source-predictive dimensions reduces source BA from 82.6\% to 47.3\%, but increases same-DI
-target errors by 51--82\%; leakage removal is not automatically a valid mitigation. Because
-player, guitar, pickup, and session remain confounded, we do not claim pure performer leakage
-or perceptual ``touch theft.''
+and intended tone fixed. Four non-self reference rotations yield 480 swaps over 120 held-out
+query--tone clusters. The swap changes RMS envelopes by 3.83 dB (95\% CI: 3.28--4.39) and onset
+envelopes by 0.178 (0.161--0.195). Projecting five source-predictive dimensions reduces source
+BA from 82.6\% to 47.3\%, but increases same-DI target errors by 53--78\%; leakage removal is
+not automatically a valid mitigation. Because player, guitar, pickup, and session remain
+confounded, we do not claim pure performer leakage or perceptual ``touch theft.''
 \end{abstract}
 
 \section{Introduction}
@@ -156,15 +156,17 @@ by content. We repeat the audit after per-example $\ell_2$ normalization because
 representations are commonly compared by cosine similarity.
 
 \paragraph{Causal bridge and intervention.}
-We split by content, training on 271 contents and holding out 69. A ridge map ($\alpha=10$)
-connects frozen Fx embeddings to the universal amp's continuous 64-D condition. This
+We split by content, training on 271 contents and holding out 69. A ridge map connects frozen
+Fx embeddings to the universal amp's continuous 64-D condition. A second content-disjoint
+split inside the training set selects $\alpha=100$ from five candidates. This
 \emph{OpenAmp-Ref} fallback is a controlled public model, not a reproduction of the proprietary
 reference-guided system. Evaluation uses 40 balanced query DIs (five per source and technique)
-and all three tones. Each of 120 query--tone units receives a paired P1/P2 reference from the
-same different content, technique, and processor; only reference source changes. The exact
-device-ID render $H_t(x)$ is the target. We also remove five iterative linear source directions
-learned only on training contents and include a per-tone centroid as a closed-set invariance
-control. The explicit-condition adapter reproduces saved device-ID renders sample-exactly.
+and all three tones. Each of 120 query--tone clusters receives four paired P1/P2 references
+from different non-self contents with the same technique and processor, producing 480 swaps;
+only reference source changes within each pair. The exact device-ID render $H_t(x)$ is the
+target. We also remove five iterative linear source directions learned only on training
+contents and include a per-tone centroid as a closed-set invariance control. The
+explicit-condition adapter reproduces saved device-ID renders sample-exactly.
 
 \section{Results}
 
@@ -218,32 +220,33 @@ remains well above its 33.3\% chance level.
 \begin{table}[t]
 \centering
 \caption{Held-out P1/P2 reference-swap discrepancy with query and intended tone fixed. Raw
-95\% CIs use 2,000 bootstrap resamples.}
+95\% CIs use 2,000 cluster-bootstrap resamples over 120 query--tone clusters.}
 \label{tab:causal}
 \small
 \begin{tabular}{lccc}
 \toprule
 Metric & Raw & 95\% CI & Projected\\
 \midrule
-Log spectral & .538 & [.461,.627] & .529\\
-Onset envelope & .178 & [.158,.199] & .189\\
-RMS envelope (dB) & 3.78 & [3.17,4.42] & 3.19\\
-Dynamic range (dB) & 3.93 & [3.21,4.69] & 3.06\\
+Log spectral & .521 & [.459,.589] & .535\\
+Onset envelope & .178 & [.161,.195] & .191\\
+RMS envelope (dB) & 3.83 & [3.28,4.39] & 3.31\\
+Dynamic range (dB) & 3.90 & [3.34,4.50] & 3.17\\
 \bottomrule
 \end{tabular}
 \end{table}
 
 Table~\ref{tab:causal} establishes downstream reference sensitivity in the public bridge. The
-raw log-spectral discrepancy is largest for high gain (1.022), while the raw RMS-envelope
-discrepancy is largest for clean tone (5.01 dB); the effect is present in all four techniques.
-The raw bridge predicts held-out target conditions at RMSE 0.108, compared with 0.205 for an
-overall-mean predictor.
+raw log-spectral discrepancy is largest for high gain (0.928), while the raw RMS-envelope
+discrepancy is largest for clean tone (5.43 dB); the effect is present in all four techniques.
+The raw bridge predicts held-out target conditions at RMSE 0.109, compared with 0.205 for an
+overall-mean predictor. The four stable metrics closely reproduce the one-rotation pilot after
+changing both reference contents and training-only regularization selection.
 
 The five-direction projection reduces held-out source BA from 82.6\% to 47.3\%. It lowers
-reference-swap RMS and dynamic-range discrepancies by 15.6\% and 22.1\%, respectively, but
-increases exact-target log-spectral, onset, and RMS errors by 51.3\%, 75.4\%, and 82.3\%.
+reference-swap RMS and dynamic-range discrepancies by 13.6\% and 18.8\%, respectively, but
+increases exact-target log-spectral, onset, and RMS errors by 53.0\%, 78.1\%, and 77.5\%.
 Consequently it fails the mitigation criterion. The labeled tone-centroid control eliminates
-swap sensitivity and improves those three target errors by 35.9\%, 39.7\%, and 24.0\%, showing
+swap sensitivity and improves those three target errors by 31.7\%, 34.5\%, and 21.0\%, showing
 that reference-specific variation is harmful in this closed three-tone task, but it is not a
 zero-shot solution.
 
@@ -259,8 +262,9 @@ Second, OpenAmp's Fx encoder and bridge are public proxies, not the proprietary 
 encoder and end-to-end generator in the zero-shot system~\citep{chen2024zeroshot}. Third,
 nominally matched P1/P2 protocol segments are different performances, so a swap changes the
 whole source combination rather than performer identity alone. Fourth, objective output
-discrepancy does not establish audibility. The vibrato-extent interval is especially wide and
-pitch tracking under distortion requires event-level validation.
+discrepancy does not establish audibility. Pitch-contour and vibrato-extent estimates vary
+sharply across reference rotations and tone, consistent with octave/harmonic errors under
+distortion; they are exploratory and excluded from the central robustness claim.
 
 The rapidly narrowing literature further changes the contribution. EG-VAE already introduces
 tone masking and several disentanglement mechanisms~\citep{yeh2026egvae}; these should be

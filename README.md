@@ -31,24 +31,28 @@ tone-informative but not source-invariant. Guitar-TECHS confounds player, guitar
 session, so this is **not** evidence of pure performer leakage.
 
 We then built a frozen public OpenAmp-Ref bridge and ran a held-out causal reference swap:
-40 balanced query DIs, three fixed intended tones, and paired P1/P2 references from a different
-matched content. Changing only the reference source changed the output despite an identical
-query and tone target.
+40 balanced query DIs, three fixed intended tones, and paired P1/P2 references from different
+matched contents. A robustness audit selects bridge regularization inside the training set and
+uses four non-self reference-content rotations, for 480 swaps over 120 query-tone clusters.
+Changing only the reference source changes the output despite an identical query and tone
+target.
 
 | Raw-reference swap discrepancy | Mean | Bootstrap 95% CI |
 |---|---:|---:|
-| Log-spectral RMSE | **0.538** | [0.461, 0.627] |
-| Onset-envelope RMSE | **0.178** | [0.158, 0.199] |
-| RMS-envelope RMSE | **3.78 dB** | [3.17, 4.42] |
-| Dynamic-range error | **3.93 dB** | [3.21, 4.69] |
+| Log-spectral RMSE | **0.521** | [0.459, 0.589] |
+| Onset-envelope RMSE | **0.178** | [0.161, 0.195] |
+| RMS-envelope RMSE | **3.83 dB** | [3.28, 4.39] |
+| Dynamic-range error | **3.90 dB** | [3.34, 4.50] |
 
 Projecting five source-predictive dimensions reduced held-out source BA from 82.6% to 47.3%
-and reduced swap RMS error by 15.6%, but increased same-DI target errors by 51--82% on the
+and reduced swap RMS error by 13.6%, but increased same-DI target errors by 53--78% on the
 spectral, onset, and RMS measures. It is therefore **not** a successful mitigation. A
 tone-centroid control removed reference sensitivity and improved target fidelity, but it is a
 closed-set oracle for these three known tones, not a zero-shot solution.
 
 - [Read the updated pilot preprint](output/pdf/ToneLeak-preprint.pdf)
+- [Read Pilot 005: robustness audit](reports/PILOT-005.md)
+- [Inspect Pilot 005 machine-readable results](results/pilot-005.json)
 - [Read Pilot 004: causal reference swap](reports/PILOT-004.md)
 - [Inspect Pilot 004 machine-readable results](results/pilot-004.json)
 - [Read Pilot 003: representation audit](reports/PILOT-003.md)
@@ -135,6 +139,15 @@ PYTHONPATH=src .venv/bin/python -m toneleak.causal \
   outputs/features/guitar-techs-p1-p2-openamp-fx.npz \
   results/pilot-004.json \
   --openamp-root /path/to/OpenAmp
+
+# Robustness audit: training-only alpha selection and four reference rotations
+PYTHONPATH=src .venv/bin/python -m toneleak.causal \
+  outputs/manifests/guitar-techs-p1-p2-matched-di.csv \
+  outputs/manifests/guitar-techs-p1-p2-openamp.csv \
+  outputs/features/guitar-techs-p1-p2-openamp-fx.npz \
+  results/pilot-005.json \
+  --openamp-root /path/to/OpenAmp \
+  --reference-rotations 4 --select-alpha
 ```
 
 ## Project structure
