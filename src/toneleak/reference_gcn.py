@@ -377,6 +377,7 @@ def train(
     condition_mode: str = "raw",
     source_dimensions: int = 5,
     adversary_weight: float = 0.0,
+    n_channels: int = 16,
     seed: int = 20260819,
 ) -> dict[str, object]:
     """Train a content-disjoint FiLM-GCN on unpaired same-tone reference embeddings."""
@@ -439,7 +440,7 @@ def train(
         "n_blocks": 9,
         "kernel_size": 3,
         "dilation_growth": 2,
-        "n_channels": 16,
+        "n_channels": n_channels,
         "causal": True,
         "pre_film_size": 128,
         "pre_film_blocks": 3,
@@ -459,6 +460,9 @@ def train(
             raise ReferenceGCNError("the FiLM adversary requires exactly two sources")
         source_labels = (source_ids == sources[1]).astype(np.int64)
     optimizer = torch.optim.Adam(trainable, lr=learning_rate)
+    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+        optimizer, factor=0.5, patience=4
+    )
     history: list[dict[str, float | int]] = []
     best_validation = float("inf")
     best_epoch = 0
@@ -549,10 +553,12 @@ def train(
                     )
         train_loss = float(np.mean(training_losses))
         validation_loss = float(np.mean(validation_losses))
+        scheduler.step(validation_loss)
         entry: dict[str, float | int] = {
             "epoch": epoch,
             "train_loss": train_loss,
             "validation_loss": validation_loss,
+            "learning_rate": float(optimizer.param_groups[0]["lr"]),
         }
         progress = f"epoch {epoch}/{epochs}: train={train_loss:.6f} val={validation_loss:.6f}"
         if adversary is not None:
@@ -953,6 +959,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--evaluate", action="store_true")
     parser.add_argument("--condition-mode", choices=INTERVENTION_MODES, default="raw")
     parser.add_argument("--adversary-weight", type=float, default=0.0)
+    parser.add_argument("--n-channels", type=int, default=16)
     parser.add_argument("--seed", type=int, default=20260819)
     parser.add_argument("--per-source-technique", type=int, default=2)
     parser.add_argument("--reference-rotations", type=int, default=2)
@@ -995,6 +1002,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             condition_mode=args.condition_mode,
             source_dimensions=args.source_dimensions,
             adversary_weight=args.adversary_weight,
+            n_channels=args.n_channels,
             seed=args.seed,
         )
     print(json.dumps(report, indent=2))
