@@ -15,6 +15,7 @@ import numpy as np
 import soundfile as sf
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import balanced_accuracy_score
+from sklearn.neural_network import MLPClassifier
 
 from toneleak.causal import (
     _cluster_bootstrap_mean_interval,
@@ -220,6 +221,35 @@ def _intervene_conditions(
     raise ValueError(f"unknown intervention mode: {mode}")
 
 
+def _reverse_gradient(value, weight: float):
+    """DANN gradient reversal: identity forward, -weight-scaled gradient backward."""
+
+    import torch
+
+    class _Reverse(torch.autograd.Function):
+        @staticmethod
+        def forward(ctx, tensor):
+            return tensor.view_as(tensor)
+
+        @staticmethod
+        def backward(ctx, grad):
+            return -weight * grad
+
+    return _Reverse.apply(value)
+
+
+def _build_adversary(condition_size: int, hidden_size: int = 64):
+    """Small source classifier attached to the shared FiLM embedding."""
+
+    from torch import nn
+
+    return nn.Sequential(
+        nn.Linear(condition_size, hidden_size),
+        nn.LeakyReLU(0.2),
+        nn.Linear(hidden_size, 2),
+    )
+
+
 def _loss(prediction, target):
     """Batch-level ESR plus pre-emphasized ESR, following PyNeuralFx's ESR scaling."""
 
@@ -292,6 +322,7 @@ def _batch(
     inputs: list[np.ndarray] = []
     targets: list[np.ndarray] = []
     conditions: list[np.ndarray] = []
+    reference_indices: list[int] = []
     for index in indices:
         example = examples[int(index)]
         duration = round(
@@ -318,10 +349,12 @@ def _batch(
         inputs.append(input_audio)
         targets.append(target_audio)
         conditions.append(standardized_features[reference_index])
+        reference_indices.append(reference_index)
     return (
         torch.from_numpy(np.stack(inputs)[:, np.newaxis, :]),
         torch.from_numpy(np.stack(targets)[:, np.newaxis, :]),
         torch.from_numpy(np.stack(conditions)),
+        np.asarray(reference_indices),
     )
 
 
@@ -343,6 +376,7 @@ def train(
     max_validation_batches: int | None = None,
     condition_mode: str = "raw",
     source_dimensions: int = 5,
+    adversary_weight: float = 0.0,
     seed: int = 20260819,
 ) -> dict[str, object]:
     """Train a content-disjoint FiLM-GCN on unpaired same-tone reference embeddings."""
@@ -353,6 +387,10 @@ def train(
         raise ValueError("epochs, batch_size, and chunk_samples must be positive")
     if condition_mode not in INTERVENTION_MODES:
         raise ValueError(f"unknown condition mode: {condition_mode}")
+    if adversary_weight < 0:
+        raise ValueError("adversary weight must be non-negative")
+    if adversary_weight > 0 and condition_mode != "raw":
+        raise ValueError("the FiLM adversary only composes with raw conditioning")
     compute_device = _resolve_device(compute_device)
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
@@ -408,7 +446,19 @@ def train(
     }
     model = FiLMGCN(**model_config).to(compute_device)
     receptive_field = int(model.compute_receptive_field()[0])
-    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
+    trainable = list(model.parameters())
+    adversary = None
+    source_labels = None
+    if adversary_weight > 0:
+        adversary = _build_adversary(int(model_config["pre_film_size"])).to(
+            compute_device
+        )
+        trainable += list(adversary.parameters())
+        sources = sorted(np.unique(source_ids).tolist())
+        if len(sources) != 2:
+            raise ReferenceGCNError("the FiLM adversary requires exactly two sources")
+        source_labels = (source_ids == sources[1]).astype(np.int64)
+    optimizer = torch.optim.Adam(trainable, lr=learning_rate)
     history: list[dict[str, float | int]] = []
     best_validation = float("inf")
     best_epoch = 0
@@ -419,11 +469,13 @@ def train(
         model.train()
         shuffled = rng.permutation(fit_indices)
         training_losses: list[float] = []
+        adversary_hits: list[bool] = []
+        validation_adversary_hits: list[bool] = []
         for batch_number, start in enumerate(range(0, len(shuffled), batch_size), 1):
             if max_train_batches is not None and batch_number > max_train_batches:
                 break
             batch_indices = shuffled[start : start + batch_size]
-            inputs, targets, conditions = _batch(
+            inputs, targets, conditions, reference_indices = _batch(
                 examples,
                 batch_indices,
                 standardized_features=standardized,
@@ -441,8 +493,19 @@ def train(
             optimizer.zero_grad(set_to_none=True)
             prediction = model(inputs, conditions)
             loss = _loss(prediction, targets)
+            if adversary is not None:
+                film = model.pre_film(conditions)
+                logits = adversary(_reverse_gradient(film, adversary_weight))
+                labels = torch.from_numpy(source_labels[reference_indices]).to(
+                    compute_device
+                )
+                adversary_loss = torch.nn.functional.cross_entropy(logits, labels)
+                loss = loss + adversary_loss
+                adversary_hits.extend(
+                    (logits.argmax(dim=1) == labels).detach().cpu().numpy().tolist()
+                )
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            torch.nn.utils.clip_grad_norm_(trainable, 1.0)
             optimizer.step()
             training_losses.append(float(loss.detach().cpu()))
 
@@ -459,7 +522,7 @@ def train(
                 ):
                     break
                 batch_indices = validation_indices[start : start + batch_size]
-                inputs, targets, conditions = _batch(
+                inputs, targets, conditions, reference_indices = _batch(
                     examples,
                     batch_indices,
                     standardized_features=standardized,
@@ -471,21 +534,38 @@ def train(
                     rng=validation_rng,
                     random_start=False,
                 )
-                prediction = model(
-                    inputs.to(compute_device), conditions.to(compute_device)
-                )
+                conditions = conditions.to(compute_device)
+                prediction = model(inputs.to(compute_device), conditions)
                 validation_losses.append(
                     float(_loss(prediction, targets.to(compute_device)).cpu())
                 )
+                if adversary is not None:
+                    logits = adversary(model.pre_film(conditions))
+                    labels = torch.from_numpy(
+                        source_labels[reference_indices]
+                    ).to(compute_device)
+                    validation_adversary_hits.extend(
+                        (logits.argmax(dim=1) == labels).cpu().numpy().tolist()
+                    )
         train_loss = float(np.mean(training_losses))
         validation_loss = float(np.mean(validation_losses))
-        history.append(
-            {"epoch": epoch, "train_loss": train_loss, "validation_loss": validation_loss}
-        )
-        print(
-            f"epoch {epoch}/{epochs}: train={train_loss:.6f} val={validation_loss:.6f}",
-            flush=True,
-        )
+        entry: dict[str, float | int] = {
+            "epoch": epoch,
+            "train_loss": train_loss,
+            "validation_loss": validation_loss,
+        }
+        progress = f"epoch {epoch}/{epochs}: train={train_loss:.6f} val={validation_loss:.6f}"
+        if adversary is not None:
+            entry["train_adversary_accuracy"] = float(np.mean(adversary_hits))
+            entry["validation_adversary_accuracy"] = float(
+                np.mean(validation_adversary_hits)
+            )
+            progress += (
+                f" adv_train={entry['train_adversary_accuracy']:.3f}"
+                f" adv_val={entry['validation_adversary_accuracy']:.3f}"
+            )
+        history.append(entry)
+        print(progress, flush=True)
         if validation_loss < best_validation:
             best_validation = validation_loss
             best_epoch = epoch
@@ -503,6 +583,7 @@ def train(
                     "best_validation_loss": best_validation,
                     "condition_mode": condition_mode,
                     "source_directions": directions,
+                    "adversary_weight": adversary_weight,
                     "seed": seed,
                 },
                 checkpoint,
@@ -539,6 +620,7 @@ def train(
             "batch_size": batch_size,
             "condition_mode": condition_mode,
             "removed_source_dimensions": len(directions),
+            "adversary_weight": adversary_weight,
             "seed": seed,
         },
         "training": {
@@ -630,22 +712,44 @@ def evaluate(
 
     source_labels = (source_ids == sources[1]).astype(int)
     test_mask = ~outer_train
-    source_probe: dict[str, float] = {}
-    for mode in INTERVENTION_MODES:
-        classifier = LogisticRegression(
-            C=0.001, class_weight="balanced", max_iter=5_000
-        ).fit(conditions[mode][fit_mask], source_labels[fit_mask])
-        source_probe[mode] = float(
-            balanced_accuracy_score(
-                source_labels[test_mask], classifier.predict(conditions[mode][test_mask])
+
+    def _probe_pair(values: np.ndarray) -> dict[str, float]:
+        scores: dict[str, float] = {}
+        for name, classifier in (
+            (
+                "linear",
+                LogisticRegression(C=0.001, class_weight="balanced", max_iter=5_000),
+            ),
+            (
+                "mlp",
+                MLPClassifier(
+                    hidden_layer_sizes=(32,), max_iter=2_000, random_state=seed
+                ),
+            ),
+        ):
+            classifier.fit(values[fit_mask], source_labels[fit_mask])
+            scores[name] = float(
+                balanced_accuracy_score(
+                    source_labels[test_mask], classifier.predict(values[test_mask])
+                )
             )
-        )
+        return scores
+
+    condition_probes = {mode: _probe_pair(conditions[mode]) for mode in INTERVENTION_MODES}
+    source_probe = {mode: scores["linear"] for mode, scores in condition_probes.items()}
 
     FiLMGCN = _load_film_gcn(pyneuralfx_root)
     model = FiLMGCN(**state["model_config"])
     model.load_state_dict(state["model_state"])
     model.to(compute_device).eval()
     receptive_field = int(state["receptive_field"])
+    with torch.inference_mode():
+        film_embedding = (
+            model.pre_film(torch.from_numpy(conditions["raw"]).to(compute_device))
+            .cpu()
+            .numpy()
+        )
+    film_probe = _probe_pair(film_embedding)
 
     feature_index_by_key = {
         (
@@ -709,11 +813,11 @@ def evaluate(
                     target, _ = _load_segment_retrying(
                         target_by_key[(query.dry_id, tone)]
                     )
-                    include_vibrato = query.technique_id == "vibrato"
+                    include_pitch = query.technique_id == "vibrato"
                     if rotation == 1:
                         dry_errors.append(
                             output_metrics(
-                                dry_audio, target, include_vibrato=include_vibrato
+                                dry_audio, target, include_pitch=include_pitch
                             )
                         )
                     for mode_index, mode in enumerate(INTERVENTION_MODES):
@@ -722,13 +826,13 @@ def evaluate(
                         ]
                         target_errors[mode].extend(
                             output_metrics(
-                                estimate, target, include_vibrato=include_vibrato
+                                estimate, target, include_pitch=include_pitch
                             )
                             for estimate in pair
                         )
                         swap_errors[mode].append(
                             output_metrics(
-                                pair[0], pair[1], include_vibrato=include_vibrato
+                                pair[0], pair[1], include_pitch=include_pitch
                             )
                         )
                     cluster_ids.append(f"{query.dry_id}::{tone}")
@@ -797,6 +901,7 @@ def evaluate(
             "openamp_commit": OPENAMP_COMMIT,
             "checkpoint_best_epoch": int(state["best_epoch"]),
             "trained_condition_mode": trained_condition_mode,
+            "adversary_weight": float(state.get("adversary_weight", 0.0)),
             "compute_device": compute_device,
         },
         "design": {
@@ -810,6 +915,10 @@ def evaluate(
             "removed_source_dimensions": len(directions),
         },
         "held_out_source_probe_balanced_accuracy": source_probe,
+        "held_out_source_probe_mlp_balanced_accuracy": {
+            mode: scores["mlp"] for mode, scores in condition_probes.items()
+        },
+        "film_embedding_source_probe_balanced_accuracy": film_probe,
         "quality_gate": {
             "decision": quality_gate,
             "rule": "raw model must improve at least three of four core metrics over dry input",
@@ -843,6 +952,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-validation-batches", type=int)
     parser.add_argument("--evaluate", action="store_true")
     parser.add_argument("--condition-mode", choices=INTERVENTION_MODES, default="raw")
+    parser.add_argument("--adversary-weight", type=float, default=0.0)
     parser.add_argument("--per-source-technique", type=int, default=2)
     parser.add_argument("--reference-rotations", type=int, default=2)
     parser.add_argument("--source-dimensions", type=int, default=5)
@@ -883,6 +993,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             max_validation_batches=args.max_validation_batches,
             condition_mode=args.condition_mode,
             source_dimensions=args.source_dimensions,
+            adversary_weight=args.adversary_weight,
         )
     print(json.dumps(report, indent=2))
     return 0

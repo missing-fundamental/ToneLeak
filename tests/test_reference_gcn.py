@@ -11,8 +11,10 @@ import torch
 from toneleak.manifest import ManifestRecord
 from toneleak.reference_gcn import (
     SAMPLE_RATE,
+    _build_adversary,
     _intervene_conditions,
     _loss,
+    _reverse_gradient,
     _source_directions,
     _standardize,
     aligned_chunk,
@@ -66,6 +68,18 @@ class ReferenceGCNTests(unittest.TestCase):
     def test_training_loss_is_zero_for_identical_audio(self) -> None:
         audio = torch.randn(3, 1, 128)
         self.assertEqual(float(_loss(audio, audio)), 0.0)
+
+    def test_gradient_reversal_negates_and_scales_the_backward_pass(self) -> None:
+        value = torch.ones(3, requires_grad=True)
+        reversed_value = _reverse_gradient(value * 2.0, 0.5)
+        self.assertTrue(torch.equal(reversed_value, value.detach() * 2.0))
+        reversed_value.sum().backward()
+        self.assertTrue(torch.allclose(value.grad, torch.full((3,), -1.0)))
+
+    def test_adversary_maps_film_embedding_to_two_logits(self) -> None:
+        adversary = _build_adversary(128)
+        logits = adversary(torch.zeros(4, 128))
+        self.assertEqual(tuple(logits.shape), (4, 2))
 
     def test_source_directions_are_orthonormal_and_projectable(self) -> None:
         rng = np.random.default_rng(0)

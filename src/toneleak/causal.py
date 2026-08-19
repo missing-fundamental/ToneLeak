@@ -313,7 +313,7 @@ def run(
                     )
                     target_record = target_by_key[(query.dry_id, tone)]
                     target, _ = _load_segment(target_record)
-                    include_vibrato = query.technique_id == "vibrato"
+                    include_pitch = query.technique_id == "vibrato"
                     for mode_index, mode in enumerate(MODES):
                         pair = output[
                             mode_index * len(sources) : (mode_index + 1) * len(sources)
@@ -322,14 +322,14 @@ def run(
                             output_metrics(
                                 estimate,
                                 target,
-                                include_vibrato=include_vibrato,
+                                include_pitch=include_pitch,
                             )
                             for estimate in pair
                         )
                         swap_metric = output_metrics(
                             pair[0],
                             pair[1],
-                            include_vibrato=include_vibrato,
+                            include_pitch=include_pitch,
                         )
                         swap_errors[mode].append(swap_metric)
                         swap_by_tone[mode][tone].append(swap_metric)
