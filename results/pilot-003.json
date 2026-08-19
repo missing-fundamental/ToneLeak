@@ -1,0 +1,38 @@
+{
+  "experiment": "pilot-003-openamp-fx-factorial-audit",
+  "date": "2026-08-19",
+  "status": "preliminary",
+  "data": {
+    "dataset": "Guitar-TECHS P1/P2 techniques",
+    "matched_contents": 340,
+    "di_excerpts": 680,
+    "rendered_excerpts": 2040,
+    "tones": 3,
+    "embedding_dimension": 64
+  },
+  "balanced_accuracy": {
+    "chance": {
+      "tone": 0.3333333333,
+      "source_combination": 0.5,
+      "technique": 0.25
+    },
+    "raw": {
+      "tone": 0.9931372549,
+      "source_combination_all_tones": 0.8725490196,
+      "technique_all_tones": 0.6839957265,
+      "source_within_clean": 1.0,
+      "source_within_crunch": 0.9529411765,
+      "source_within_high_gain": 0.9426470588
+    },
+    "l2_normalized": {
+      "tone": 0.9980392157,
+      "source_combination_all_tones": 0.9117647059,
+      "technique_all_tones": 0.685457413,
+      "source_within_clean": 0.9985294118,
+      "source_within_crunch": 0.9220588235,
+      "source_within_high_gain": 0.8985294118
+    }
+  },
+  "claim_boundary": "Player, guitar, pickup, and session are confounded; this is source-combination leakage, not pure performer identity leakage or demonstrated output harm.",
+  "openamp_commit": "b57993408a61d94bf9425ca0acf7af4b3c27f3eb"
+}

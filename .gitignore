@@ -1,13 +1,49 @@
 .venv/
+.env
+.env.*
+!.env.example
 __pycache__/
 .ipynb_checkpoints/
 *.py[cod]
+.DS_Store
+.idea/
+.vscode/
+
+# Scratch space and local environments
+tmp/
+scratch/
+*.local.*
 
 # Generated artifacts and large audio files
 outputs/**
 !outputs/.gitkeep
-data/**/*.wav
-data/**/*.flac
-data/**/*.mp3
-data/**/*.pt
-data/**/*.pth
+data/raw/
+data/downloads/
+*.wav
+*.aif
+*.aiff
+*.flac
+*.mp3
+*.ogg
+*.m4a
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+checkpoints/
+models/
+data/*.local.csv
+.pytest_cache/
+.ruff_cache/
+
+# LaTeX intermediates (the reviewed PDF is intentionally tracked)
+paper/*.aux
+paper/*.bbl
+paper/*.bcf
+paper/*.blg
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.log
+paper/*.out
+paper/*.run.xml
+paper/*.synctex.gz

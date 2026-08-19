@@ -1,0 +1,5 @@
+sample_id,dataset,dry_id,dry_path,wet_path,start_seconds,end_seconds,player_id,guitar_id,pickup_id,content_id,technique_id,tone_id,split
+ex-001,pilot,dry-a,data/audio/dry-a.wav,data/audio/dry-a__clean.wav,0.0,4.0,player-a,les-paul,bridge,riff-01,bend;vibrato,amp-clean,train
+ex-002,pilot,dry-a,data/audio/dry-a.wav,data/audio/dry-a__crunch.wav,0.0,4.0,player-a,les-paul,bridge,riff-01,bend;vibrato,amp-crunch,train
+ex-003,pilot,dry-b,data/audio/dry-b.wav,data/audio/dry-b__clean.wav,0.0,4.0,player-b,strat,bridge,riff-01,bend;vibrato,amp-clean,test
+ex-004,pilot,dry-b,data/audio/dry-b.wav,data/audio/dry-b__crunch.wav,0.0,4.0,player-b,strat,bridge,riff-01,bend;vibrato,amp-crunch,test

@@ -2,61 +2,76 @@
 
 ## Scope
 
-The initial project is a representation audit and benchmark. A full tone-transfer model, real-time plug-in, and interactive user study are later extensions, not first-stage requirements.
+The first result is a counterfactual audit, not a new large generative model. We first test
+existing tone encoders and tone-transfer/effect models with paired ground truth. Model
+training begins only after the benchmark demonstrates a reproducible failure.
+
+## Operational definitions
+
+- **Content:** notes, chord voicing, and nominal rhythm represented by `content_id`.
+- **Performance/touch:** the realized timing, bend and vibrato trajectories, articulation,
+  pick transient, and dynamics represented by an exact DI performance (`dry_id`).
+- **Source:** player, guitar, and pickup.
+- **Production tone:** the amp, cabinet, effect chain, and fixed settings represented by
+  `tone_id`.
+
+Tone and touch interact physically. The target is therefore not waveform invariance. For a
+DI performance \(x\), target processor \(H_t\), and learned output \(G(x,t)\), preservation is
+measured as the *excess* deviation of \(G(x,t)\) from the paired reference \(H_t(x)\).
 
 ## Hypotheses
 
-- **H1 — Tone utility:** A learned tone embedding predicts amplifier/effect identity substantially above chance.
-- **H2 — Representation leakage:** Existing tone embeddings also encode playing technique, source guitar/pickup, performer, or musical content.
-- **H3 — Reduced leakage:** Factor-aware contrastive training reduces nuisance-factor probe accuracy without materially reducing amplifier/effect accuracy.
-- **H4 — Generalization:** Reduced leakage improves retrieval or tone matching on held-out performers, guitars, and amplifiers.
+- **H1 — Tone utility:** A tone representation predicts `tone_id` above chance on held-out
+  performances and source instruments.
+- **H2 — Leakage:** The same representation predicts player, guitar, technique, or content
+  above properly grouped baselines.
+- **H3 — Behavioral consequence:** Leakage predicts excess changes in bend, vibrato,
+  articulation, attack, or dynamics in tone-transfer outputs.
+- **H4 — Mitigation:** Leakage-subspace intervention lowers leakage and excess performance change while retaining
+  target-tone match.
+- **H5 — Perception:** Guitarists prefer outputs with lower measured excess performance change
+  when tone match is controlled.
 
-## Four-week pilot
+## Decision gates
 
-### Week 1 — Data pipeline
+### Gate A — Dataset validity
 
-- Record a short dry DI test file.
-- Load, visualize, segment, normalize, and export audio.
-- Obtain a small public-data subset.
-- Define `data/metadata.csv` columns and validate file paths.
+- No `dry_id` crosses train, validation, and test splits.
+- Each evaluated `dry_id` has at least two `tone_id` renderings.
+- Touch contrasts use the same `content_id` and `tone_id` but different exact performances.
+- Test players and guitars are absent from training for the strict generalization condition.
 
-### Week 2 — Tone baseline
+### Gate B — Representation result
 
-- Compute log-mel features.
-- Train a small CNN encoder with an amplifier/effect classification head.
-- Split data by dry source recording to prevent paired dry/wet leakage.
-- Save the encoder checkpoint and baseline metrics.
+Continue to downstream transfer experiments if the representation has useful tone signal and
+at least one nuisance factor is reproducibly decodable above chance/majority controls.
 
-### Week 3 — Leakage probes
+**Status (2026-08-19): passed for the public OpenAmp Fx encoder.** Tone utility is 99.3%
+balanced accuracy, while source-combination decodability remains 87.3% overall and 94.3–100%
+within fixed tones. The interpretation remains limited by player/guitar/pickup confounding.
 
-- Freeze the tone encoder.
-- Train linear probes for amplifier, technique, guitar/pickup, performer, and note/content labels.
-- Visualize embeddings colored separately by each factor.
-- Repeat evaluation with held-out performer and held-out guitar splits when labels permit.
+### Gate C — Behavioral result
 
-### Week 4 — Decision gate
+Continue to mitigation experiments if leakage is associated with output errors beyond the paired target
+render. If representation leakage is present but has no behavioral consequence, report that
+negative result rather than claiming harm.
 
-Continue to factor-aware model development if:
+## Twelve-week path
 
-1. amplifier/effect prediction is reliable; and
-2. at least one nuisance factor is predicted materially above its chance or majority baseline.
+1. **Weeks 1–2:** obtain a small factorial subset; validate metadata and paired renders.
+2. **Weeks 3–4:** evaluate log-mel and one published tone encoder with grouped probes.
+3. **Weeks 5–6:** implement bend, vibrato, attack, dynamics, and technique metrics.
+4. **Weeks 7–8:** evaluate one deterministic effect model and one reference-guided model.
+5. **Weeks 9–10:** train low-rank projection, adversarial, and contrastive mitigation variants.
+6. **Weeks 11–12:** run a small guitarist study and publish an audio A/B report.
 
-If amplifier prediction is weak, improve the encoder or dataset before interpreting leakage. If nuisance probes remain at chance, document the negative result and reconsider whether technique preservation rather than embedding leakage is the stronger research question.
+## Minimum publishable result
 
-## Minimum result table
-
-| Representation | Amp/effect | Technique | Guitar/pickup | Performer | Notes/content |
-|---|---:|---:|---:|---:|---:|
-| Log-mel baseline | TBD | TBD | TBD | TBD | TBD |
-| Baseline tone encoder | TBD | TBD | TBD | TBD | TBD |
-| Factor-aware encoder | TBD | TBD | TBD | TBD | TBD |
-
-Desired behavior: high amp/effect accuracy and low nuisance-factor accuracy, reported alongside chance and majority baselines.
-
-## Later extensions
-
-- Performance-preserving reference tone transfer.
-- Independent control of notes, performance, and tone.
-- Listening study with guitarists.
-- Interactive web demonstration.
-- Real-time inference or plug-in deployment.
+| Component | Minimum evidence |
+|---|---|
+| Factorial data | Same DI across tones; matched content across performances |
+| Leakage | Grouped linear and nonlinear probes with chance/majority controls |
+| Downstream harm | At least two touch metrics plus paired audio examples |
+| Generalization | Held-out player or guitar and held-out tone |
+| Mitigation | Pareto comparison against the unmodified representation |
+| Perception | Guitarist ratings for tone match and touch preservation separately |

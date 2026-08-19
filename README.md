@@ -1,56 +1,131 @@
 # ToneLeak
 
-Working title:
+> **ToneLeak: Does Guitar Tone Transfer Steal Your Touch?**
+>
+> Counterfactual Auditing and Control of Performance Leakage in Guitar Tone Models
 
-> **ToneLeak: Do Neural Guitar Tone Embeddings Encode the Amp—or the Player?**
+ToneLeak tests whether a guitar-tone model changes only the requested production tone, or
+also changes performance attributes that should remain attributable to the source player:
+bends, vibrato, articulation, pick attack, and dynamics.
 
-This project studies whether neural guitar-tone representations isolate amplifier/effect tone, or unintentionally encode musical content, playing technique, guitar/pickup, and performer identity.
+The project does **not** assume that tone and touch are acoustically independent. Instead, it
+uses the output of a real or deterministic effect applied to the exact same DI performance as
+counterfactual ground truth. A learned model is penalized only when it changes performance
+cues beyond the changes produced by that target effect itself.
+
+## Pilot result
+
+We matched 340 Guitar-TECHS contents across two source combinations, rendered 680 DI excerpts
+through the same clean, crunch, and high-gain OpenAmp models, and audited 2,040 published
+64-dimensional Fx embeddings.
+
+| Grouped linear probe | Chance BA | Raw embedding | L2-normalized |
+|---|---:|---:|---:|
+| Intended tone | 33.3% | **99.3%** | **99.8%** |
+| Source combination | 50.0% | **87.3%** | **91.2%** |
+| Playing technique | 25.0% | **68.4%** | **68.5%** |
+
+Within a fixed tone, source-combination balanced accuracy remains 100.0% for clean, 95.3% for
+crunch, and 94.3% for high gain. This establishes that the public representation is highly
+tone-informative but not source-invariant. Guitar-TECHS confounds player, guitar, pickup, and
+session, so this is **not** yet evidence of pure performer leakage or audible output harm.
+
+- [Read the three-page pilot preprint](output/pdf/ToneLeak-preprint.pdf)
+- [Read the full result report](reports/PILOT-003.md)
+- [Inspect the machine-readable summary](results/pilot-003.json)
 
 ## Research question
 
-Can a tone embedding remain useful for amplifier identification and tone transfer while being invariant to:
+Given source performance \(x\), target tone \(t\), reference rendering \(H_t(x)\), and model
+output \(G(x,t)\):
 
-- notes and rhythm;
-- playing techniques such as bends, vibrato, palm mute, and picking style;
-- guitar and pickup configuration;
-- performer identity?
+1. Do tone representations encode source player, guitar, technique, or musical content?
+2. Does representation leakage predict excess performance change in \(G(x,t)\) relative to
+   \(H_t(x)\)?
+3. Can a lightweight factor-aware adapter reduce leakage without reducing tone match?
 
-## First milestone
+## Contributions under investigation
 
-Build a reproducible leakage benchmark before training a tone-transfer generator:
+- a paired, factorial benchmark separating exact performance, musical content, source
+  instrument/player, and production tone;
+- touch-specific output metrics for bend trajectory, vibrato, onset/attack, dynamics, and
+  technique consistency;
+- an analysis connecting representation leakage to audible downstream errors;
+- a leakage-subspace intervention evaluated on a tone-match/touch-preservation Pareto frontier;
+- a guitarist-facing A/B study and interactive demonstration.
 
-1. Prepare dry/wet guitar pairs and a metadata table.
-2. Train a small tone encoder to classify amplifier/effect identity.
-3. Freeze the encoder.
-4. Train linear probes for technique, guitar/pickup, performer, and note content.
-5. Evaluate on held-out performers, guitars, and amplifiers.
+The defensible novelty claim and closest prior work are recorded in
+[`docs/NOVELTY-AUDIT.md`](docs/NOVELTY-AUDIT.md). The experiment contract is in
+[`docs/PROTOCOL.md`](docs/PROTOCOL.md), and the next causal test is specified in
+[`docs/NEXT-EXPERIMENT.md`](docs/NEXT-EXPERIMENT.md).
 
-The first decision gate is documented in [RESEARCH-PLAN.md](RESEARCH-PLAN.md).
+## Start here
+
+Validate the example factorial manifest and inspect its counterfactual coverage:
+
+```bash
+PYTHONPATH=src python -m toneleak.manifest validate data/manifest.example.csv
+```
+
+Run the tests:
+
+```bash
+PYTHONPATH=src python -m unittest discover -s tests -v
+```
+
+Copy `data/manifest.example.csv`, replace the placeholder paths with local audio, and rerun
+validation with file checks:
+
+```bash
+PYTHONPATH=src python -m toneleak.manifest validate data/manifest.csv --check-paths
+```
+
+For the P1/P2 log-mel sanity baseline:
+
+```bash
+.venv/bin/python -m toneleak.features \
+  data/guitar-techs.local.csv outputs/features/guitar-techs-p1-p2-logmel.npz
+.venv/bin/python -m toneleak.baseline \
+  outputs/features/guitar-techs-p1-p2-logmel.npz \
+  outputs/reports/guitar-techs-p1-p2-baseline.json
+```
+
+The first public learned-representation experiment uses an external OpenAmp checkout. Pin it to
+commit `b57993408a61d94bf9425ca0acf7af4b3c27f3eb` and fetch its Git LFS checkpoints, then run:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m toneleak.openamp render \
+  data/guitar-techs.local.csv \
+  outputs/audio/openamp-p1-p2 \
+  outputs/manifests/guitar-techs-p1-p2-openamp.csv \
+  --openamp-root /path/to/OpenAmp \
+  --device-id 10 --device-id 6 --device-id 55
+
+PYTHONPATH=src .venv/bin/python -m toneleak.openamp encode \
+  outputs/manifests/guitar-techs-p1-p2-openamp.csv \
+  outputs/features/guitar-techs-p1-p2-openamp-fx.npz \
+  --openamp-root /path/to/OpenAmp
+
+PYTHONPATH=src .venv/bin/python -m toneleak.representation \
+  outputs/features/guitar-techs-p1-p2-openamp-fx.npz \
+  outputs/reports/guitar-techs-p1-p2-openamp-fx-audit.json
+```
 
 ## Project structure
 
 ```text
-toneleak/
-├── README.md
-├── RESEARCH-PLAN.md
-├── pyproject.toml
-├── configs/       Experiment configurations
-├── data/          Metadata and download instructions only
-├── notebooks/     Exploration and sanity checks
-├── outputs/       Generated models, figures, and audio (ignored by Git)
-├── paper/         Proposal and manuscript drafts
+ToneLeak/
+├── data/          Manifests and acquisition instructions; no large audio
+├── docs/          Novelty audit and experiment protocol
+├── notebooks/     Exploration only
+├── output/pdf/    Reviewed pilot preprint
+├── outputs/       Generated models, figures, and audio; ignored by Git
+├── paper/         LaTeX source and bibliography
 ├── reports/       Experiment reports
-├── src/           Reusable Python code
-└── tests/         Automated tests
+├── results/       Small public machine-readable summaries
+├── src/toneleak/  Reusable research code
+└── tests/          Automated tests
 ```
 
-Large audio datasets must not be committed here. Store them in a shared directory outside the repository, such as `/Users/jesse/Documents/Research/Datasets/`, and refer to them through configuration files or environment variables.
-
-## First notebook
-
-Create `notebooks/01_audio_sanity_check.ipynb` and verify that it can:
-
-1. load a dry guitar DI recording;
-2. plot its waveform and log-mel spectrogram;
-3. split it into fixed-length segments;
-4. normalize and save a segment to `outputs/`.
+Store audio outside the repository, for example in
+`/path/to/datasets/`, and use paths in a local manifest.
