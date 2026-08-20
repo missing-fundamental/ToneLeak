@@ -1012,6 +1012,17 @@ def evaluate(
         else float("nan")
         for key in swap_means["raw"]
     }
+    mean_source_distance = float(np.mean(source_swap_distances))
+    mean_content_distance = float(np.mean(content_swap_distances))
+    distance_normalized_ratio = {
+        key: float(
+            (swap_means["raw"][key] / mean_source_distance)
+            / (content_mean[key] / mean_content_distance)
+        )
+        if content_mean.get(key) and mean_source_distance
+        else float("nan")
+        for key in swap_means["raw"]
+    }
     intervention_change = {
         mode: {
             key: float(100.0 * (value / swap_means["raw"][key] - 1.0))
@@ -1080,9 +1091,10 @@ def evaluate(
         "content_control_error_mean": content_mean,
         "content_control_mean_95ci": content_intervals,
         "swap_to_content_control_ratio": swap_to_content_ratio,
+        "distance_normalized_swap_to_content_ratio": distance_normalized_ratio,
         "embedding_distance_mean": {
-            "source_swap": float(np.mean(source_swap_distances)),
-            "content_swap": float(np.mean(content_swap_distances)),
+            "source_swap": mean_source_distance,
+            "content_swap": mean_content_distance,
         },
         "content_control_note": (
             "The content control keeps the source and tone fixed and swaps only the "

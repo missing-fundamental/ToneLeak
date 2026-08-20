@@ -46,7 +46,11 @@ def main() -> None:
                 f"\n    {key}: target {target[key]:.3f} swap {swap[key]:.3f}"
                 for key in CORE
             )
-            for name in ("swap_to_matched_random_ratio", "swap_to_content_control_ratio"):
+            for name in (
+                "swap_to_matched_random_ratio",
+                "swap_to_content_control_ratio",
+                "distance_normalized_swap_to_content_ratio",
+            ):
                 if name in audit:
                     ratios = {key: round(audit[name][key], 2) for key in CORE}
                     line += f"\n    {name}: {ratios}"
