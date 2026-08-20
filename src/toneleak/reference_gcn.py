@@ -378,6 +378,7 @@ def train(
     source_dimensions: int = 5,
     adversary_weight: float = 0.0,
     n_channels: int = 16,
+    resume: bool = True,
     seed: int = 20260819,
 ) -> dict[str, object]:
     """Train a content-disjoint FiLM-GCN on unpaired same-tone reference embeddings."""
@@ -469,7 +470,67 @@ def train(
     stale_epochs = 0
     checkpoint.parent.mkdir(parents=True, exist_ok=True)
 
-    for epoch in range(1, epochs + 1):
+    config_fingerprint = {
+        "epochs": epochs,
+        "batch_size": batch_size,
+        "chunk_samples": chunk_samples,
+        "learning_rate": learning_rate,
+        "patience": patience,
+        "max_train_batches": max_train_batches,
+        "max_validation_batches": max_validation_batches,
+        "condition_mode": condition_mode,
+        "source_dimensions": source_dimensions,
+        "adversary_weight": adversary_weight,
+        "n_channels": n_channels,
+        "seed": seed,
+    }
+    state_path = checkpoint.with_name(checkpoint.stem + ".state.pt")
+    start_epoch = 1
+    if resume and state_path.exists():
+        saved = torch.load(state_path, map_location="cpu", weights_only=False)
+        if saved["config"] != config_fingerprint:
+            raise ReferenceGCNError(
+                f"resume state {state_path} was written with a different configuration"
+            )
+        model.load_state_dict(saved["model_state"])
+        optimizer.load_state_dict(saved["optimizer_state"])
+        scheduler.load_state_dict(saved["scheduler_state"])
+        if adversary is not None:
+            adversary.load_state_dict(saved["adversary_state"])
+        history = saved["history"]
+        best_validation = saved["best_validation"]
+        best_epoch = saved["best_epoch"]
+        stale_epochs = saved["stale_epochs"]
+        rng.bit_generator.state = saved["numpy_rng_state"]
+        torch.set_rng_state(saved["torch_rng_state"])
+        if compute_device == "mps" and saved.get("mps_rng_state") is not None:
+            torch.mps.set_rng_state(saved["mps_rng_state"])
+        start_epoch = saved["completed_epochs"] + 1
+        print(f"resuming training from epoch {start_epoch}", flush=True)
+
+    def _save_training_state(completed_epochs: int) -> None:
+        snapshot = {
+            "config": config_fingerprint,
+            "completed_epochs": completed_epochs,
+            "model_state": model.state_dict(),
+            "optimizer_state": optimizer.state_dict(),
+            "scheduler_state": scheduler.state_dict(),
+            "adversary_state": adversary.state_dict() if adversary is not None else None,
+            "history": history,
+            "best_validation": best_validation,
+            "best_epoch": best_epoch,
+            "stale_epochs": stale_epochs,
+            "numpy_rng_state": rng.bit_generator.state,
+            "torch_rng_state": torch.get_rng_state(),
+            "mps_rng_state": (
+                torch.mps.get_rng_state() if compute_device == "mps" else None
+            ),
+        }
+        temporary = state_path.with_name(state_path.name + ".tmp")
+        torch.save(snapshot, temporary)
+        temporary.replace(state_path)
+
+    for epoch in range(start_epoch, epochs + 1):
         model.train()
         shuffled = rng.permutation(fit_indices)
         training_losses: list[float] = []
@@ -596,10 +657,12 @@ def train(
             )
         else:
             stale_epochs += 1
-            if stale_epochs >= patience:
-                print(f"early stop after epoch {epoch}", flush=True)
-                break
+        _save_training_state(epoch)
+        if stale_epochs >= patience:
+            print(f"early stop after epoch {epoch}", flush=True)
+            break
 
+    state_path.unlink(missing_ok=True)
     report: dict[str, object] = {
         "status": "reference_conditioned_film_gcn_training",
         "claim_boundary": (
@@ -960,6 +1023,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--condition-mode", choices=INTERVENTION_MODES, default="raw")
     parser.add_argument("--adversary-weight", type=float, default=0.0)
     parser.add_argument("--n-channels", type=int, default=16)
+    parser.add_argument("--no-resume", action="store_true")
     parser.add_argument("--seed", type=int, default=20260819)
     parser.add_argument("--per-source-technique", type=int, default=2)
     parser.add_argument("--reference-rotations", type=int, default=2)
@@ -1003,6 +1067,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             source_dimensions=args.source_dimensions,
             adversary_weight=args.adversary_weight,
             n_channels=args.n_channels,
+            resume=not args.no_resume,
             seed=args.seed,
         )
     print(json.dumps(report, indent=2))
