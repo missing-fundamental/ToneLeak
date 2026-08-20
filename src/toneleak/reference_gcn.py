@@ -829,9 +829,10 @@ def evaluate(
         for index, sample_id in enumerate(sample_ids)
     }
     technique_by_content = {record.content_id: record.technique_id for record in di_records}
+    # One extra rotation map supplies the same-source different-content control.
     reference_maps = [
         _reference_content_map(test_contents, technique_by_content, offset=offset)
-        for offset in range(1, reference_rotations + 1)
+        for offset in range(1, reference_rotations + 2)
     ]
     queries = select_queries(di_records, test_contents, per_source_technique)
     expected_queries = len(sources) * len(np.unique(technique_ids)) * per_source_technique
@@ -846,12 +847,15 @@ def evaluate(
     }
     dry_errors: list[dict[str, float]] = []
     random_errors: list[dict[str, float]] = []
+    content_errors: list[dict[str, float]] = []
+    source_swap_distances: list[float] = []
+    content_swap_distances: list[float] = []
     cluster_ids: list[str] = []
     perturbation_rng = np.random.default_rng(seed)
-    total = len(reference_maps) * len(queries) * len(tones)
+    total = (len(reference_maps) - 1) * len(queries) * len(tones)
     completed = 0
     with torch.inference_mode():
-        for rotation, reference_for in enumerate(reference_maps, 1):
+        for rotation, reference_for in enumerate(reference_maps[:-1], 1):
             for query in queries:
                 dry = dry_by_id[query.dry_id]
                 duration = round((query.end_seconds - query.start_seconds) * SAMPLE_RATE)
@@ -864,6 +868,7 @@ def evaluate(
                 )
                 input_tensor = torch.from_numpy(input_audio).reshape(1, 1, -1)
                 reference_content = reference_for[query.content_id]
+                control_content = reference_maps[rotation][query.content_id]
                 for tone in tones:
                     reference_indices = np.asarray(
                         [
@@ -873,14 +878,21 @@ def evaluate(
                     )
                     raw_pair = conditions["raw"][reference_indices]
                     swap_distance = float(np.linalg.norm(raw_pair[1] - raw_pair[0]))
+                    source_swap_distances.append(swap_distance)
                     direction = perturbation_rng.normal(size=raw_pair.shape[1])
                     direction /= np.linalg.norm(direction)
                     perturbed = (raw_pair[0] + swap_distance * direction).astype(
                         np.float32
                     )
+                    control_condition = conditions["raw"][
+                        feature_index_by_key[(control_content, sources[0], tone)]
+                    ]
+                    content_swap_distances.append(
+                        float(np.linalg.norm(control_condition - raw_pair[0]))
+                    )
                     stacked_conditions = np.concatenate(
                         [conditions[mode][reference_indices] for mode in INTERVENTION_MODES]
-                        + [perturbed[np.newaxis]]
+                        + [perturbed[np.newaxis], control_condition[np.newaxis]]
                     )
                     batch = input_tensor.expand(len(stacked_conditions), -1, -1).to(
                         compute_device
@@ -915,6 +927,11 @@ def evaluate(
                             )
                         )
                     random_errors.append(
+                        output_metrics(
+                            output[0], output[-2], include_pitch=include_pitch
+                        )
+                    )
+                    content_errors.append(
                         output_metrics(
                             output[0], output[-1], include_pitch=include_pitch
                         )
@@ -973,6 +990,25 @@ def evaluate(
     swap_to_random_ratio = {
         key: float(swap_means["raw"][key] / random_mean[key])
         if random_mean.get(key)
+        else float("nan")
+        for key in swap_means["raw"]
+    }
+    content_mean = _mean_metrics(content_errors)
+    content_intervals = {
+        key: _cluster_bootstrap_mean_interval(
+            [row[key] for row in content_errors if key in row],
+            [
+                cluster_id
+                for row, cluster_id in zip(content_errors, cluster_ids, strict=True)
+                if key in row
+            ],
+            seed=seed,
+        )
+        for key in content_mean
+    }
+    swap_to_content_ratio = {
+        key: float(swap_means["raw"][key] / content_mean[key])
+        if content_mean.get(key)
         else float("nan")
         for key in swap_means["raw"]
     }
@@ -1040,6 +1076,19 @@ def evaluate(
             "direction scaled to the exact P1-P2 embedding distance; ratios near or "
             "below 1 mean swaps are indistinguishable from generic condition "
             "sensitivity."
+        ),
+        "content_control_error_mean": content_mean,
+        "content_control_mean_95ci": content_intervals,
+        "swap_to_content_control_ratio": swap_to_content_ratio,
+        "embedding_distance_mean": {
+            "source_swap": float(np.mean(source_swap_distances)),
+            "content_swap": float(np.mean(content_swap_distances)),
+        },
+        "content_control_note": (
+            "The content control keeps the source and tone fixed and swaps only the "
+            "reference content (an on-manifold, product-legitimate variation); compare "
+            "against the source swap with the embedding distances above, since the two "
+            "perturbations are not distance-matched by construction."
         ),
         "intervention_change_percent": intervention_change,
         "intervention_change_note": (

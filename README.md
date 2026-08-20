@@ -19,9 +19,14 @@ In an end-to-end FiLM-GCN trained on public components (Pilots 006–007), remov
 linearly source-predictive direction from the conditioning embedding **at training time**:
 
 - drops a held-out linear source probe from 82.6% to 42.5% balanced accuracy (chance);
-- costs nothing — the projected model slightly *improves* all four stable fidelity metrics;
 - and leaves the behavioral reference-swap effect statistically unchanged
   (log-spectral 0.352 → 0.346; onset 0.119 → 0.111; every 95% CI excludes zero).
+
+**Fidelity cost is currently contested.** At 30 epochs (both models underfit) the projected
+model looked slightly *better*; the deep-trained single-seed runs reverse this hard
+(validation ESR 0.208 raw vs 0.340 projected, with worse training loss — the deleted
+directions appear to carry fitting capacity, plausibly because pickup/guitar timbre in the
+reference *is* part of tone). Seed replicates are running; do not cite either direction yet.
 
 The mechanism is measurable: an MLP probe still decodes the source at **94.2%** from the very
 same linearly-cleaned embeddings (95.4% raw). Linear projection erases the linear *view* of
@@ -41,7 +46,7 @@ is closed; it is not a zero-shot mitigation.
 | Linear source probe | 82.6% | 42.5% | 50.0% |
 | MLP source probe | 95.4% | **94.2%** | 50.0% |
 | Swap onset-envelope RMSE | 0.119 | 0.111 | 0.0 |
-| Target log-spectral RMSE | 0.908 | 0.845 | 0.723 |
+| Target log-spectral RMSE (30-epoch runs; fidelity ordering contested, see note above) | 0.908 | 0.845 | 0.723 |
 
 ## Supporting result: the representation is tone-useful but source-decodable
 
@@ -56,15 +61,20 @@ clean/crunch/high-gain OpenAmp models, give 2,040 published 64-D Fx embeddings (
 
 ## Validated pitch-domain null: the effect lives in dynamics and spectrum, not touch gestures
 
-With the rebuilt, synthetically validated metrics, the deep-trained model's pitch-domain
-swap effects are an order of magnitude below musical pitch-discrimination thresholds
-(5–25 cents): vibrato-extent difference 0.55 cents, pitch-contour difference 0.56 cents,
-bend-depth difference 2.2 cents — measured by instruments proven to recover 50-cent vibrato
-and 200-cent bends. The DI-vs-target bend "error" of ~4.3 cents is the pYIN tracking noise
-floor, so bend effects below ~5 cents are unresolvable by construction. What survives the
-swap is spectral and dynamic: ~0.30 log-spectral RMSE, ~2.1 dB RMS-envelope and ~2.3 dB
-dynamic-range differences. A detection-guaranteed null on the gestures guitarists care most
-about is itself a finding — and it retires the "steals your vibrato" framing.
+With the rebuilt, synthetically validated metrics, the deep-trained model's measurable
+pitch-domain swap effects are an order of magnitude below musical pitch-discrimination
+thresholds (5–25 cents): vibrato-extent difference 0.55 cents and pitch-contour difference
+0.56 cents, across 482 vibrato excerpts, measured by an instrument proven to recover
+50-cent vibrato. **No bend claim is made**: the dataset contains zero bent notes, so the
+~2.2-cent bend-depth swap number and the ~4.3-cent DI-vs-target bend "error" are both pYIN
+tracking-noise-floor measurements, not bend-preservation evidence. What survives the swap
+is spectral and dynamic: ~0.30 log-spectral RMSE, ~2.1 dB RMS-envelope and ~2.3 dB
+dynamic-range differences — though the matched random-perturbation control shows even these
+are *smaller* than a generic same-distance condition perturbation (ratios 0.60–0.79), so
+they must be read as condition sensitivity, not source-specific reading, pending the
+on-manifold content-swap control. A detection-guaranteed null on vibrato — the gesture this
+project was named after — is itself a finding, and it retires the "steals your vibrato"
+framing.
 
 ## Standing limitations (read before citing)
 
