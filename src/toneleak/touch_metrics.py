@@ -112,8 +112,16 @@ def _pitch_trend(contour: np.ndarray, frame_rate: float) -> np.ndarray:
     return low + line
 
 
+RATE_FFT_SIZE = 4_096
+
+
 def _band_component(residual: np.ndarray, frame_rate: float) -> tuple[float, float]:
-    """Sinusoid extent (cents) and peak rate (Hz) of the vibrato band of a residual."""
+    """Sinusoid extent (cents) and peak rate (Hz) of the vibrato band of a residual.
+
+    The extent uses the segment-length FFT so the band-passed RMS stays exact; the
+    rate uses a zero-padded FFT (~0.02 Hz grid) because raw segment bins are ~1.3 Hz
+    apart, far too coarse to compare realistic vibrato rates.
+    """
 
     spectrum = np.fft.rfft(residual)
     frequencies = np.fft.rfftfreq(len(residual), d=1.0 / frame_rate)
@@ -122,7 +130,13 @@ def _band_component(residual: np.ndarray, frame_rate: float) -> tuple[float, flo
         return 0.0, float("nan")
     band_pass = np.fft.irfft(np.where(in_band, spectrum, 0.0), n=len(residual))
     extent = float(np.sqrt(2.0) * np.sqrt(np.mean(band_pass**2)))
-    rate = float(frequencies[in_band][np.argmax(np.abs(spectrum[in_band]))])
+    padded_size = max(RATE_FFT_SIZE, len(residual))
+    padded = np.abs(np.fft.rfft(residual * np.hanning(len(residual)), n=padded_size))
+    padded_frequencies = np.fft.rfftfreq(padded_size, d=1.0 / frame_rate)
+    padded_band = (padded_frequencies >= VIBRATO_BAND_HZ[0]) & (
+        padded_frequencies <= VIBRATO_BAND_HZ[1]
+    )
+    rate = float(padded_frequencies[padded_band][np.argmax(padded[padded_band])])
     return extent, rate
 
 

@@ -845,7 +845,9 @@ def evaluate(
         mode: [] for mode in INTERVENTION_MODES
     }
     dry_errors: list[dict[str, float]] = []
+    random_errors: list[dict[str, float]] = []
     cluster_ids: list[str] = []
+    perturbation_rng = np.random.default_rng(seed)
     total = len(reference_maps) * len(queries) * len(tones)
     completed = 0
     with torch.inference_mode():
@@ -869,8 +871,16 @@ def evaluate(
                             for source in sources
                         ]
                     )
+                    raw_pair = conditions["raw"][reference_indices]
+                    swap_distance = float(np.linalg.norm(raw_pair[1] - raw_pair[0]))
+                    direction = perturbation_rng.normal(size=raw_pair.shape[1])
+                    direction /= np.linalg.norm(direction)
+                    perturbed = (raw_pair[0] + swap_distance * direction).astype(
+                        np.float32
+                    )
                     stacked_conditions = np.concatenate(
                         [conditions[mode][reference_indices] for mode in INTERVENTION_MODES]
+                        + [perturbed[np.newaxis]]
                     )
                     batch = input_tensor.expand(len(stacked_conditions), -1, -1).to(
                         compute_device
@@ -904,6 +914,11 @@ def evaluate(
                                 pair[0], pair[1], include_pitch=include_pitch
                             )
                         )
+                    random_errors.append(
+                        output_metrics(
+                            output[0], output[-1], include_pitch=include_pitch
+                        )
+                    )
                     cluster_ids.append(f"{query.dry_id}::{tone}")
                     completed += 1
                     if completed % 24 == 0 or completed == total:
@@ -940,6 +955,25 @@ def evaluate(
             ],
             seed=seed,
         )
+        for key in swap_means["raw"]
+    }
+    random_mean = _mean_metrics(random_errors)
+    random_intervals = {
+        key: _cluster_bootstrap_mean_interval(
+            [row[key] for row in random_errors if key in row],
+            [
+                cluster_id
+                for row, cluster_id in zip(random_errors, cluster_ids, strict=True)
+                if key in row
+            ],
+            seed=seed,
+        )
+        for key in random_mean
+    }
+    swap_to_random_ratio = {
+        key: float(swap_means["raw"][key] / random_mean[key])
+        if random_mean.get(key)
+        else float("nan")
         for key in swap_means["raw"]
     }
     intervention_change = {
@@ -998,7 +1032,22 @@ def evaluate(
         "target_error_mean": target_means,
         "reference_swap_error_mean": swap_means,
         "raw_reference_swap_mean_95ci": raw_intervals,
+        "random_matched_perturbation_error_mean": random_mean,
+        "random_matched_perturbation_mean_95ci": random_intervals,
+        "swap_to_matched_random_ratio": swap_to_random_ratio,
+        "random_control_note": (
+            "The control perturbs the first reference embedding by a random isotropic "
+            "direction scaled to the exact P1-P2 embedding distance; ratios near or "
+            "below 1 mean swaps are indistinguishable from generic condition "
+            "sensitivity."
+        ),
         "intervention_change_percent": intervention_change,
+        "intervention_change_note": (
+            "source_projected and tone_centroid arms apply inference-time interventions "
+            "to this checkpoint's trained weights; for raw-trained checkpoints they "
+            "reflect train/test mismatch and are superseded by trained-in comparisons "
+            "(Pilots 007/010). Do not quote them as mitigation results."
+        ),
         "gate_c_decision": decision,
     }
 

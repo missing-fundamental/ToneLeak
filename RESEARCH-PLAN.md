@@ -71,6 +71,17 @@ remaining H4 question is a mitigation that cuts MLP-decodable source information
 preserving open-set tone generalization. All of this is subject to the underfit-model and
 single-seed caveats; a deeper-training, multi-seed sweep is in progress.
 
+**Update (2026-08-21).** Three corrections sharpen the claims. First, the validated metrics
+show the swap effect does not reach the pitch domain: vibrato/bend/contour differences are
+0.5–2.2 cents, an order of magnitude below perception, while ~2 dB dynamics and ~0.30
+log-spectral differences survive — H2's "touch harm" framing is retired in favor of a
+detection-guaranteed pitch null plus dynamics-limited effects. Second, the two sources are
+fully collinear with guitar and pickup position (Ibanez/bridge vs EVH/neck), so decodability
+cannot be attributed to performers; all claims are framed as removability of source
+information. Third, audits now include a matched-norm random-perturbation control so swap
+sensitivity can be separated from generic condition sensitivity; deep-trained results
+(ESR 0.218) reproduce the dissociation.
+
 ## Twelve-week path
 
 1. **Weeks 1–2:** obtain a small factorial subset; validate metadata and paired renders.

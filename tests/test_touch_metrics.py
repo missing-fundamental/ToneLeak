@@ -73,6 +73,13 @@ class TouchMetricTests(unittest.TestCase):
         self.assertAlmostEqual(metrics["vibrato_rate_error_hz"], 2.0, delta=0.5)
         self.assertLess(metrics["vibrato_extent_error_cents"], 5.0)
 
+    def test_vibrato_rate_resolves_sub_hertz_differences(self) -> None:
+        metrics = pitch_metrics(
+            tone(vibrato_hz=6.0, vibrato_cents=50.0),
+            tone(vibrato_hz=6.5, vibrato_cents=50.0),
+        )
+        self.assertAlmostEqual(metrics["vibrato_rate_error_hz"], 0.5, delta=0.15)
+
     def test_pitch_mae_keeps_tail_differences(self) -> None:
         reference = tone()
         shifted = tone(f0=196.0 * 2 ** (100.0 / 1_200.0))

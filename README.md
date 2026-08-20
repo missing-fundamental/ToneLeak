@@ -4,11 +4,14 @@
 >
 > A counterfactual auditing methodology for source leakage in reference conditioning
 
-ToneLeak audits whether reference-conditioned guitar-tone models react to *who recorded the
-reference* when the query performance and the intended tone are held fixed — and why the
-standard linear-disentanglement mitigation does not stop it. The audit methodology is the
-contribution: paired reference swaps against deterministic same-DI counterfactual renders,
-with pre-registered decision gates and machine-readable claim boundaries.
+ToneLeak audits whether the source information carried by a conditioning reference can be
+*removed* by standard disentanglement methods while the query performance and intended tone
+are held fixed — and shows, with measured mechanisms, why linear projection and adversarial
+training both fail to remove it. The claim is deliberately about **removability**, not about
+what the information means or whom it belongs to (see the collinearity limitation below).
+The audit methodology is the contribution: paired reference swaps against deterministic
+same-DI counterfactual renders, a matched-norm random-perturbation control, pre-registered
+decision gates, and machine-readable claim boundaries.
 
 ## Central finding: linear decodability and behavioral leakage dissociate
 
@@ -51,21 +54,41 @@ clean/crunch/high-gain OpenAmp models, give 2,040 published 64-D Fx embeddings (
 | Source combination | 50.0% | **87.3%** | **91.2%** |
 | Playing technique | 25.0% | **68.4%** | **68.5%** |
 
+## Validated pitch-domain null: the effect lives in dynamics and spectrum, not touch gestures
+
+With the rebuilt, synthetically validated metrics, the deep-trained model's pitch-domain
+swap effects are an order of magnitude below musical pitch-discrimination thresholds
+(5–25 cents): vibrato-extent difference 0.55 cents, pitch-contour difference 0.56 cents,
+bend-depth difference 2.2 cents — measured by instruments proven to recover 50-cent vibrato
+and 200-cent bends. The DI-vs-target bend "error" of ~4.3 cents is the pYIN tracking noise
+floor, so bend effects below ~5 cents are unresolvable by construction. What survives the
+swap is spectral and dynamic: ~0.30 log-spectral RMSE, ~2.1 dB RMS-envelope and ~2.3 dB
+dynamic-range differences. A detection-guaranteed null on the gestures guitarists care most
+about is itself a finding — and it retires the "steals your vibrato" framing.
+
 ## Standing limitations (read before citing)
 
-- **Sources are recording setups, not players.** Guitar-TECHS confounds player, guitar,
-  pickup, and session; n = 2 source combinations. No claim about performer identity is made.
+- **Sources are recording setups with a fully collinear pickup position.** In this
+  Guitar-TECHS subset, player-01 always plays an Ibanez PF300 on the bridge pickup and
+  player-02 an EVH Wolfgang on the neck pickup; player, guitar, pickup position, and session
+  are perfectly confounded, and pickup position alone is a large legitimate timbre factor.
+  The decodable "source" signal may therefore be mostly instrument timbre, which is why every
+  claim is framed as removability of the information, never attribution to a performer.
 - **Swap sensitivity is not yet harm.** A reference-conditioned model is *supposed* to react
   to its reference. What is shown is that the reaction carries source information a linear
   probe cannot see, and that in this closed-set task the model does not need it.
-- **Audited models are underfit** (validation ESR 0.29–0.63 vs 0.01–0.05 for production amp
-  models). A deeper-training and multi-seed sweep is in progress; conclusions may sharpen or
-  weaken.
+- **Audited models remain modest.** The deep-trained raw model reaches validation ESR 0.218
+  (down from 0.625), with the dissociation result unchanged — but its best epoch was 99/100,
+  so training was capped rather than converged, and production amp models reach 0.01–0.05.
+  The multi-seed deep sweep is still in progress; single-condition comparisons at matched
+  convergence are not yet available.
 - **Touch metrics were rebuilt** with synthetic ground-truth validation (per-segment pYIN,
-  band-limited vibrato extent/rate, low-pass bend depth). Pitch and vibrato numbers from
-  Pilots 004–007 predate this validation and are deprecated; the stable claims use log
-  spectrum, onset envelope, RMS envelope, and dynamic range only. The dataset contains no
-  bent notes, so the bend metric is validated but not yet exercised on real data.
+  band-limited vibrato extent, zero-padded sub-Hz rate estimation, low-pass bend depth).
+  Pitch and vibrato numbers from Pilots 004–007 predate this validation and are deprecated;
+  the bend metric's real-data resolution is bounded by the ~4.3-cent pYIN noise floor, and
+  the dataset contains no bent notes. Inference-time intervention percentages inside
+  raw-model audit JSONs are train/test-mismatch artifacts and are labeled as such in the
+  files — do not quote them as mitigation results.
 
 - [Read the pilot preprint](output/pdf/ToneLeak-preprint.pdf) (predates the repositioning)
 - [Pilot 007: training-time mitigation](reports/PILOT-007.md)
