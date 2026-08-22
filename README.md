@@ -10,43 +10,70 @@ are held fixed — and shows, with measured mechanisms, why linear projection an
 training both fail to remove it. The claim is deliberately about **removability**, not about
 what the information means or whom it belongs to (see the collinearity limitation below).
 The audit methodology is the contribution: paired reference swaps against deterministic
-same-DI counterfactual renders, a matched-norm random-perturbation control, pre-registered
-decision gates, and machine-readable claim boundaries.
+same-DI counterfactual renders, an on-manifold content-swap control, a matched-norm
+random-perturbation control, pre-registered decision gates, and machine-readable claim
+boundaries.
 
-## Central finding: linear decodability and behavioral leakage dissociate
+## Central finding: linear projection removes only the linear view
 
-In an end-to-end FiLM-GCN trained on public components (Pilots 006–007), removing every
-linearly source-predictive direction from the conditioning embedding **at training time**:
+In an end-to-end FiLM-GCN trained on public components, removing every linearly
+source-predictive direction from the conditioning embedding **at training time** drops a
+held-out linear source probe from 82.6% to 42.5% balanced accuracy — chance — while an MLP
+probe still decodes the source at **94.2%** from the very same cleaned embeddings (95.4%
+raw). The projection erases the linear *view* of the information, not the information. The
+same pattern appears inside the generator: its FiLM conditioning layer reads 50.7% under a
+linear probe and **92.5%** under an MLP probe.
 
-- drops a held-out linear source probe from 82.6% to 42.5% balanced accuracy (chance);
-- and leaves the behavioral reference-swap effect statistically unchanged
-  (log-spectral 0.352 → 0.346; onset 0.119 → 0.111; every 95% CI excludes zero).
+An online DANN-style adversary at the FiLM layer fails the same way (Pilot 008): it drives its
+own training accuracy to chance while a freshly fit post-hoc probe still reads 90.6%, and it
+pays the worst fidelity of any variant.
 
-**Fidelity cost is currently contested.** At 30 epochs (both models underfit) the projected
-model looked slightly *better*; the deep-trained single-seed runs reverse this hard
-(validation ESR 0.208 raw vs 0.340 projected, with worse training loss — the deleted
-directions appear to carry fitting capacity, plausibly because pickup/guitar timbre in the
-reference *is* part of tone). Seed replicates are running; do not cite either direction yet.
+**Training-time projection carries a fidelity cost.** Pilot 007's "costless" reading came from
+30-epoch models that were both underfit. At 100 epochs the ordering reverses decisively (0.208
+raw vs 0.340 projected on the composite validation loss, with training loss also worse — a
+fitting deficit, not regularization), plausibly because pickup and guitar timbre in a reference
+recording *is* part of its tone, so the deleted directions carry fitting capacity. The
+preregistered 10%-relative rule is satisfied, but on a single completed seed pair: treat the
+cost as **provisional** (Pilot 010).
 
-The mechanism is measurable: an MLP probe still decodes the source at **94.2%** from the very
-same linearly-cleaned embeddings (95.4% raw). Linear projection erases the linear *view* of
-the source information, not the information itself, and the generator keeps using what
-remains. An online DANN-style adversary at the FiLM layer fails the same way (Pilot 008): it
-drives its own training accuracy to chance while a freshly fit post-hoc probe still reads
-90.6%.
+Inference-time projection applied to a raw-trained model looks catastrophic (+40–80% fidelity
+loss, Pilots 004–005), but that is a train/test mismatch artifact corrected by Pilot 007. A
+tone-centroid condition removes reference sensitivity entirely with the best fidelity of all —
+only because this task's tone set is closed; it is not a zero-shot mitigation.
 
-Two further results calibrate the claim. Inference-time projection applied to a raw-trained
-model *does* look catastrophic (+40–80% fidelity loss, Pilots 004–005) — that failure is a
-train/test mismatch artifact, which Pilot 007 corrects. And a tone-centroid condition removes
-the swap effect entirely with the best fidelity of all — but only because this task's tone set
-is closed; it is not a zero-shot mitigation.
-
-| Held-out audit (96 swap units) | Raw | Linearly projected (trained-in) | Tone centroid |
+| Held-out audit, deep training (96 swap units) | Raw | Linearly projected (trained-in) | Tone centroid |
 |---|---:|---:|---:|
 | Linear source probe | 82.6% | 42.5% | 50.0% |
 | MLP source probe | 95.4% | **94.2%** | 50.0% |
-| Swap onset-envelope RMSE | 0.119 | 0.111 | 0.0 |
-| Target log-spectral RMSE (30-epoch runs; fidelity ordering contested, see note above) | 0.908 | 0.845 | 0.723 |
+| Target log-spectral RMSE | 0.679 | 0.754 | 0.659 |
+| Composite validation loss | 0.208 | 0.340 | 0.163 |
+
+## Behavioral null: the source direction is not special
+
+Whether that unremovable information *does* anything was adjudicated by a rule frozen in
+[`docs/PREREGISTRATION.md`](docs/PREREGISTRATION.md) before any of its numbers existed. Pilot
+010 compares the source swap against an **on-manifold content control** — same source, same
+tone, different reference content, a variation any user produces routinely — normalizing by how
+far each perturbation moves the embedding: **R = (E_s / D_s) / (E_c / D_c)**, with rule B
+(generic reference sensitivity) at 0.67 < R < 1.5 on at least 3 of 4 core metrics.
+
+| R, core metric | raw seed 20260819 (primary) | raw seed 11 |
+|---|---:|---:|
+| Log-spectral RMSE | **1.018** | 1.086 |
+| Onset-envelope RMSE | **1.030** | 1.289 |
+| RMS-envelope RMSE | **1.025** | 1.460 |
+| Dynamic-range error | **1.055** | 1.428 |
+
+Both counted seeds satisfy rule B on 4 of 4 metrics, and the primary checkpoint lands within 6%
+of exactly 1.0. **Per unit of embedding motion, swapping the reference source does nothing that
+swapping the reference content does not also do.** The behavioral-leakage framing is therefore
+retired and Gate C is recorded as a negative result under the `PROTOCOL.md` stop rule.
+
+The control was necessary to reach that conclusion. Without distance normalization the same
+data reads 1.45–1.50, which alone looks like a 45% source-specific effect; it is not, because
+the source swap also moves the embedding 42% further (8.825 vs 6.218). **A reference-swap
+experiment without an on-manifold, distance-normalized control will mistake ordinary
+conditioning sensitivity for attribute-specific leakage.**
 
 ## Supporting result: the representation is tone-useful but source-decodable
 
@@ -69,12 +96,12 @@ thresholds (5–25 cents): vibrato-extent difference 0.55 cents and pitch-contou
 ~2.2-cent bend-depth swap number and the ~4.3-cent DI-vs-target bend "error" are both pYIN
 tracking-noise-floor measurements, not bend-preservation evidence. What survives the swap
 is spectral and dynamic: ~0.30 log-spectral RMSE, ~2.1 dB RMS-envelope and ~2.3 dB
-dynamic-range differences — though the matched random-perturbation control shows even these
-are *smaller* than a generic same-distance condition perturbation (ratios 0.60–0.79), so
-they must be read as condition sensitivity, not source-specific reading, pending the
-on-manifold content-swap control. A detection-guaranteed null on vibrato — the gesture this
-project was named after — is itself a finding, and it retires the "steals your vibrato"
-framing.
+dynamic-range differences. Those survivors are **generic condition sensitivity, not
+source-specific reading**: the on-manifold content control settles this above (R ≈ 1.02), and
+a matched-norm random direction moves the output *more* than a real source swap does (ratios
+0.60–0.79), which bounds how much the generator's reference response can mean. A
+detection-guaranteed null on vibrato — the gesture this project was named after — is itself a
+finding, and it retires the "steals your vibrato" framing.
 
 ## Standing limitations (read before citing)
 
@@ -84,14 +111,20 @@ framing.
   are perfectly confounded, and pickup position alone is a large legitimate timbre factor.
   The decodable "source" signal may therefore be mostly instrument timbre, which is why every
   claim is framed as removability of the information, never attribution to a performer.
-- **Swap sensitivity is not yet harm.** A reference-conditioned model is *supposed* to react
-  to its reference. What is shown is that the reaction carries source information a linear
-  probe cannot see, and that in this closed-set task the model does not need it.
-- **Audited models remain modest.** The deep-trained raw model reaches validation ESR 0.218
-  (down from 0.625), with the dissociation result unchanged — but its best epoch was 99/100,
-  so training was capped rather than converged, and production amp models reach 0.01–0.05.
-  The multi-seed deep sweep is still in progress; single-condition comparisons at matched
-  convergence are not yet available.
+- **Swap sensitivity is not harm — this is now measured, not assumed.** A reference-conditioned
+  model is *supposed* to react to its reference, and Pilot 010's preregistered verdict B shows
+  the source direction is no more behaviorally potent than an ordinary content direction. What
+  remains claimed is that the reaction carries source information a linear probe cannot see,
+  and that in this closed-set task the model does not need it.
+- **Audited models remain modest.** The deep-trained raw model reaches a composite validation
+  loss of 0.208 (down from 0.625) with the dissociation result unchanged, but its best epoch was
+  99/100, so training was capped rather than converged. That figure is
+  `esr + 0.5 * pre_esr`, **not** plain ESR, and must not be compared to the 0.01–0.05 range
+  reported for dedicated one-device amp models — which are a categorically easier task than
+  reference-conditioned one-to-many rendering. Splitting the two loss terms in the logs is
+  outstanding work. The deep sweep is incomplete: two raw seeds and one seed pair per
+  off-diagonal condition are counted, and two runs (raw seed 22, projected seed 11) stalled
+  before epoch 30 and are excluded under the preregistered completion rule.
 - **Touch metrics were rebuilt** with synthetic ground-truth validation (per-segment pYIN,
   band-limited vibrato extent, zero-padded sub-Hz rate estimation, low-pass bend depth).
   Pitch and vibrato numbers from Pilots 004–007 predate this validation and are deprecated;
@@ -101,31 +134,46 @@ framing.
   files — do not quote them as mitigation results.
 
 - [Read the pilot preprint](output/pdf/ToneLeak-preprint.pdf) (predates the repositioning)
+- [**Pilot 010: deep training, seed replicates, and the preregistered content-control verdict**](reports/PILOT-010.md)
+- [Pilot 008: adversarial training and the nonlinear-residue mechanism](reports/PILOT-008.md)
 - [Pilot 007: training-time mitigation](reports/PILOT-007.md)
 - [Pilot 006: directly conditioned FiLM-GCN](reports/PILOT-006.md)
 - [Pilot 005: robustness audit](reports/PILOT-005.md) ·
   [Pilot 004: causal reference swap](reports/PILOT-004.md) ·
   [Pilot 003: representation audit](reports/PILOT-003.md)
 
-## Research question
+## Research questions and their current answers
 
 Given source performance \(x\), target tone \(t\), reference rendering \(H_t(x)\), and model
 output \(G(x,t)\):
 
-1. Do tone representations encode source player, guitar, technique, or musical content?
-2. Does representation leakage predict excess performance change in \(G(x,t)\) relative to
-   \(H_t(x)\)?
-3. Can a lightweight factor-aware adapter reduce leakage without reducing tone match?
+1. **Do tone representations encode source instrument/player or musical content?**
+   Yes — 82.6% linear and 95.4% MLP balanced accuracy for source combination on a published
+   encoder's embeddings, against a 50% chance baseline.
+2. **Can standard disentanglement methods remove it?**
+   No. Training-time linear projection reaches chance under a linear probe while an MLP probe
+   still reads 94.2%, and it costs fidelity; a DANN adversary is defeated online yet post-hoc
+   probes read 90.6%. Only closed-set tone-centroid conditioning removes it, and that does not
+   generalize to unseen tones.
+3. **Does the un-removed information change the rendered performance?**
+   Not in any source-specific way (Pilot 010, preregistered verdict B): per unit of embedding
+   motion the source direction is indistinguishable from an ordinary content direction, and
+   pitch-domain differences sit an order of magnitude below discrimination thresholds.
 
-## Contributions under investigation
+## Contributions
 
-- a paired, factorial benchmark separating exact performance, musical content, source
-  instrument/player, and production tone;
-- touch-specific output metrics for bend trajectory, vibrato, onset/attack, dynamics, and
-  technique consistency;
-- an analysis connecting representation leakage to audible downstream errors;
-- a leakage-subspace intervention evaluated on a tone-match/touch-preservation Pareto frontier;
-- a guitarist-facing A/B study and interactive demonstration.
+- a counterfactual audit protocol: paired same-DI renders, source swaps, an on-manifold
+  content control, and a matched-norm random control, with decision rules preregistered before
+  the numbers exist;
+- evidence that linear-probe verification of disentanglement is inadequate in conditioned audio
+  models, with the nonlinear residue measured rather than inferred;
+- synthetically validated touch metrics (per-segment pYIN, band-limited vibrato extent and
+  sub-Hz rate, low-pass bend depth) that recover injected 50-cent vibrato and 200-cent bends;
+- two detection-guaranteed null results — pitch-domain preservation, and the absence of
+  source-specific behavioral potency — reported rather than buried.
+
+Still future work: a confound-breaking dataset, replication on a published reference-conditioned
+system, and a guitarist-facing perceptual study.
 
 The defensible novelty claim and closest prior work are recorded in
 [`docs/NOVELTY-AUDIT.md`](docs/NOVELTY-AUDIT.md). The experiment contract is in

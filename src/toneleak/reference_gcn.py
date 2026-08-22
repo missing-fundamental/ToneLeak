@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import time
 from collections.abc import Sequence
@@ -31,6 +32,46 @@ from toneleak.touch_metrics import output_metrics
 PYNEURALFX_COMMIT = "53f65363189085a44ee9826b70b6cc395cda88a5"
 DEFAULT_CHUNK_SAMPLES = 16_384
 INTERVENTION_MODES = ("raw", "source_projected", "tone_centroid")
+CORE_METRICS = (
+    "log_spectral_rmse",
+    "onset_envelope_rmse",
+    "rms_envelope_rmse_db",
+    "dynamic_range_error_db",
+)
+# Preregistered Gate C thresholds on R = (E_s/D_s)/(E_c/D_c); see docs/PREREGISTRATION.md.
+GATE_C_LOWER = 0.67
+GATE_C_UPPER = 1.5
+
+
+def _gate_c_decision(
+    quality_gate: str, distance_normalized_ratio: dict[str, float]
+) -> str:
+    """Apply the preregistered Gate C rule to the distance-normalized content ratio.
+
+    The statistic is R = (E_s / D_s) / (E_c / D_c), comparing the source swap against an
+    on-manifold content swap per unit of embedding motion. Thresholds and outcome names were
+    frozen in `docs/PREREGISTRATION.md` before any content-control number existed; a verdict
+    needs at least three of the four core metrics. Ratios are undefined when the deployed
+    conditioning is constant (tone-centroid checkpoints), which is reported rather than scored.
+    """
+
+    if quality_gate == "fail":
+        return "model_quality_gate_failed"
+    ratios = [
+        distance_normalized_ratio[key]
+        for key in CORE_METRICS
+        if key in distance_normalized_ratio
+        and math.isfinite(distance_normalized_ratio[key])
+    ]
+    if len(ratios) < 3:
+        return "degenerate_conditioning_no_verdict"
+    if sum(ratio >= GATE_C_UPPER for ratio in ratios) >= 3:
+        return "source_specific_sensitivity"
+    if sum(GATE_C_LOWER < ratio < GATE_C_UPPER for ratio in ratios) >= 3:
+        return "generic_reference_sensitivity"
+    if sum(ratio <= GATE_C_LOWER for ratio in ratios) >= 3:
+        return "source_direction_inert"
+    return "split_verdict"
 
 
 class ReferenceGCNError(RuntimeError):
@@ -952,13 +993,7 @@ def evaluate(
         else 0.0
         for key, value in dry_mean.items()
     }
-    core_quality_metrics = (
-        "log_spectral_rmse",
-        "onset_envelope_rmse",
-        "rms_envelope_rmse_db",
-        "dynamic_range_error_db",
-    )
-    improved = sum(quality_improvement[key] > 0 for key in core_quality_metrics)
+    improved = sum(quality_improvement[key] > 0 for key in CORE_METRICS)
     quality_gate = "pass" if improved >= 3 else "fail"
     raw_intervals = {
         key: _cluster_bootstrap_mean_interval(
@@ -1032,13 +1067,7 @@ def evaluate(
         }
         for mode in INTERVENTION_MODES[1:]
     }
-    decision = (
-        "model_quality_gate_failed"
-        if quality_gate == "fail"
-        else "reference_sensitivity_observed"
-        if swap_means["raw"]["onset_envelope_rmse"] > 0.05
-        else "negative_or_inconclusive"
-    )
+    decision = _gate_c_decision(quality_gate, distance_normalized_ratio)
     return {
         "status": "reference_conditioned_film_gcn_pilot",
         "date": "2026-08-19",
