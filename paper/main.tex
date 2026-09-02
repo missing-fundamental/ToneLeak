@@ -1,0 +1,309 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[margin=0.72in,columnsep=0.24in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{xspace}
+\usepackage[hidelinks]{hyperref}
+\usepackage[numbers,sort&compress]{natbib}
+
+\definecolor{accent}{HTML}{7A1F5D}
+\newcommand{\project}{\textsc{ToneLeak}\xspace}
+\newcommand{\method}[1]{\textsc{#1}}
+
+\title{\project: Counterfactual Auditing of Source Leakage\\
+in Guitar-Tone Representations}
+\author{Jesse Liang\\
+\small The Missing Fundamental\\
+\small \texttt{https://github.com/missing-fundamental/ToneLeak}}
+\date{Pilot preprint -- August 19, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Reference-conditioned guitar-tone systems aim to transfer production style while preserving
+the source performance. However, a tone representation may also retain the source guitar,
+pickup, performer, technique, or musical content. We introduce \project, a counterfactual
+protocol that separates exact performance, score-level content, source combination, and
+production tone. As a first public-model audit, we match 340 Guitar-TECHS contents across two
+source combinations, render 680 direct-input excerpts through the same three OpenAmp models,
+and extract 2,040 published 64-dimensional Fx embeddings. The representation achieves 99.3\%
+balanced accuracy for intended tone classification, but source combination remains decodable
+at 87.3\% overall and 94.3--100\% within fixed tones. After $\ell_2$ normalization, tone and
+source accuracies are 99.8\% and 91.2\%, respectively. These results establish useful tone
+information and substantial nuisance information in the same representation. We then freeze a
+public reference-to-condition bridge and swap paired P1/P2 references while holding query DI
+and intended tone fixed. Four non-self reference rotations yield 480 swaps over 120 held-out
+query--tone clusters. The swap changes RMS envelopes by 3.83 dB (95\% CI: 3.28--4.39) and onset
+envelopes by 0.178 (0.161--0.195). Projecting five source-predictive dimensions reduces source
+BA from 82.6\% to 47.3\%, but increases same-DI target errors by 53--78\%; leakage removal is
+not automatically a valid mitigation. Because player, guitar, pickup, and session remain
+confounded, we do not claim pure performer leakage or perceptual ``touch theft.''
+\end{abstract}
+
+\section{Introduction}
+
+Neural guitar processing is moving from one-device emulation toward reference-guided tone
+transfer. A reference encoder $E$ maps a wet guitar example $z$ to a tone representation
+$\phi=E(z)$, and a generator $G(x,\phi)$ applies the requested tone to a query performance
+$x$~\citep{chen2024zeroshot}. The desired semantic boundary is simple to state: $\phi$ should
+describe production tone, while the timing, bends, vibrato, articulation, pick attack, and
+dynamics should remain attributable to $x$.
+
+That boundary is usually encouraged through contrastive or variational objectives, then
+evaluated with tone clusters, retrieval, spectral reconstruction, or listening-test quality.
+These tests do not determine whether nuisance factors remain linearly decodable, nor whether
+such leakage changes the generated performance. The distinction matters because a
+representation can be useful for tone and still encode source-specific information.
+
+Recent work makes this question urgent. EG-VAE jointly models electric-guitar tone transfer
+and removal with explicit content--tone disentanglement mechanisms~\citep{yeh2026egvae}.
+Fx-Encoder++ and RelFx advance general audio-effect representation learning
+~\citep{yeh2025fxpp,liu2026relfx}. These systems narrow the architectural gap, but they do not
+complete the chain from nuisance probing to touch-specific output harm and causal mitigation.
+
+This pilot contributes:
+\begin{enumerate}
+  \item a factorial manifest contract distinguishing exact DI performance, matched content,
+        source factors, technique, and production tone;
+  \item a public audit of OpenAmp's Fx encoder under identical software amplification;
+  \item raw and cosine-compatible $\ell_2$-normalized probes with group-disjoint folds; and
+  \item a held-out causal reference swap with exact same-DI targets, plus a negative
+        source-subspace mitigation result.
+\end{enumerate}
+
+\section{Related Work}
+
+\paragraph{Reference-guided guitar tone.}
+Chen et al. train a contrastive tone encoder and FiLM-conditioned one-to-many amplifier model,
+including zero-shot evaluation~\citep{chen2024zeroshot}. Their encoder is proprietary, and the
+reported embedding analysis focuses on tone clustering. EG-VAE combines frame-level content
+and global tone latents, tone masking, an information bottleneck, perturbation, and attribute
+supervision~\citep{yeh2026egvae}. We therefore position \project as an audit and causal
+attribution layer, not as another disentangling generator.
+
+\paragraph{Effect representations.}
+OpenAmp supplies a public universal amplifier and contrastively learned Fx encoder
+~\citep{wright2024openamp}. Fx-Encoder++ extracts instrument-wise effect representations from
+mixtures~\citep{yeh2025fxpp}; RelFx instead learns relative transformations without dry
+references~\citep{liu2026relfx}. Their expanding scope creates several reproducible audit
+targets.
+
+\paragraph{Performance preservation and leakage.}
+FM tone transfer with envelope learning identifies articulation and transient preservation as
+a synthesis concern~\citep{caspe2023fm}. HyperRNN evaluates transient reconstruction for
+black-box audio effects~\citep{yeh2024hyperrnn}, while AdaTT targets expressive mismatches such
+as source vibrato in instrument timbre transfer~\citep{wang2026adatt}. Voice-conversion work
+provides a related source-leakage template~\citep{kleber2024speakerleak}, but the full protocol
+has not been transferred to guitar-tone representations. Generic music-representation audits
+now test informativeness, invariance, and equivariance~\citep{ibanez2026disentangled}; \project
+adds guitar-specific factorial controls and same-DI effect ground truth.
+
+\section{Counterfactual Protocol}
+
+Each observation is indexed by exact performance $d$, matched musical content $c$, source
+combination $s$, technique $q$, and production tone $t$. For a deterministic target processor
+$H_t$, the same DI performance yields counterfactual ground truth $H_t(x_d)$.
+
+Two contrasts are required:
+\begin{align}
+  \text{tone contrast:} &\quad d,s,c,q\ \text{fixed};\ t\ \text{changes},\\
+  \text{source contrast:} &\quad c,q,t\ \text{fixed};\ d,s\ \text{change}.
+\end{align}
+All variants of a \texttt{dry\_id} or \texttt{content\_id} remain in one fold. We report
+balanced accuracy (BA), macro F1, and chance BA. Tone utility and nuisance decodability must be
+reported together; high utility does not excuse high leakage.
+
+For a reference-guided model, output preservation is defined relative to the legitimate effect
+change:
+\begin{equation}
+  \Delta_{\mathrm{touch}}=
+  D_{\mathrm{touch}}\!\left(G(x_d,E(z_t)),H_t(x_d)\right),
+\end{equation}
+not as raw distance from the DI. $D_{\mathrm{touch}}$ is decomposed into bend trajectory,
+vibrato rate and extent, onset/transient envelope, loudness dynamics, and technique
+consistency.
+
+\section{Pilot Setup}
+
+\paragraph{Data.}
+We use the P1 and P2 technique subsets of Guitar-TECHS~\citep{guitartechs2025}. Four protocols
+admit fixed four-second segmentation: harmonics, palm mute, pinch harmonics, and vibrato.
+Bendings are deferred until MIDI-event segmentation. Matching by protocol and segment index
+yields 340 contents, each performed by both sources, or 680 DI excerpts. P1 and P2 use
+different players, guitars, pickups, and sessions; these factors cannot be separated here.
+
+\paragraph{Controlled rendering.}
+Every DI is passed through OpenAmp commit \texttt{b57993408a61} with the same three device IDs:
+ElCoyote
+Trainwreck Clean (10), ElCoyote Trainwreck Crunch (6), and SLO High Gain at maximum modeled
+gain (55). A 250-ms pre-roll initializes the causal model and is discarded. This produces
+2,040 four-second, 44.1-kHz float-WAV renders.
+
+\paragraph{Representation and probes.}
+We use the published
+\texttt{FxEncoder-splendidbreeze23-ep45.pt} checkpoint, producing 64-dimensional embeddings.
+Balanced logistic-regression probes use standard scaling and five-fold
+\method{StratifiedGroupKFold}. Tone probes group by exact DI; source and technique probes group
+by content. We repeat the audit after per-example $\ell_2$ normalization because contrastive
+representations are commonly compared by cosine similarity.
+
+\paragraph{Causal bridge and intervention.}
+We split by content, training on 271 contents and holding out 69. A ridge map connects frozen
+Fx embeddings to the universal amp's continuous 64-D condition. A second content-disjoint
+split inside the training set selects $\alpha=100$ from five candidates. This
+\emph{OpenAmp-Ref} fallback is a controlled public model, not a reproduction of the proprietary
+reference-guided system. Evaluation uses 40 balanced query DIs (five per source and technique)
+and all three tones. Each of 120 query--tone clusters receives four paired P1/P2 references
+from different non-self contents with the same technique and processor, producing 480 swaps;
+only reference source changes within each pair. The exact device-ID render $H_t(x)$ is the
+target. We also remove five iterative linear source directions learned only on training
+contents and include a per-tone centroid as a closed-set invariance control. The
+explicit-condition adapter reproduces saved device-ID renders sample-exactly.
+
+\section{Results}
+
+\begin{table}[t]
+\centering
+\caption{Grouped balanced accuracy. Source denotes the confounded player--guitar--pickup--session
+combination.}
+\label{tab:main}
+\small
+\begin{tabular}{lccc}
+\toprule
+Probe & Chance & Raw & $\ell_2$ norm.\\
+\midrule
+Tone utility & 33.3 & \textbf{99.3} & \textbf{99.8}\\
+Source, all tones & 50.0 & \textbf{87.3} & \textbf{91.2}\\
+Technique, all tones & 25.0 & \textbf{68.4} & \textbf{68.5}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:main} shows that the representation is highly useful for the intended factor,
+yet retains substantial source and technique information. Normalization does not remove the
+effect, ruling out a magnitude-only explanation.
+
+\begin{table}[t]
+\centering
+\caption{Source-combination BA within a fixed intended tone. Chance is 50\%.}
+\label{tab:within}
+\small
+\begin{tabular}{lcc}
+\toprule
+Tone & Raw & $\ell_2$ norm.\\
+\midrule
+Clean & \textbf{100.0} & \textbf{99.9}\\
+Crunch & \textbf{95.3} & \textbf{92.2}\\
+High gain & \textbf{94.3} & \textbf{89.9}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The fixed-tone probes in Table~\ref{tab:within} are the stricter leakage result: the processor
+ID cannot explain source classification because it is constant within each probe. A DI control
+encoded without amplification reaches 100\% source BA in both spaces, showing that OpenAmp does
+not create all source information; the encoder preserves information already present upstream.
+
+Tone classification trained on P1 and tested on P2 reaches 89.5\% BA in raw space, while the
+reverse direction reaches 82.5\%. After normalization the two directions reach 85.9\% and
+96.9\%. This asymmetry indicates source-domain sensitivity even though the three-tone task
+remains well above its 33.3\% chance level.
+
+\begin{table}[t]
+\centering
+\caption{Held-out P1/P2 reference-swap discrepancy with query and intended tone fixed. Raw
+95\% CIs use 2,000 cluster-bootstrap resamples over 120 query--tone clusters.}
+\label{tab:causal}
+\small
+\begin{tabular}{lccc}
+\toprule
+Metric & Raw & 95\% CI & Projected\\
+\midrule
+Log spectral & .521 & [.459,.589] & .535\\
+Onset envelope & .178 & [.161,.195] & .191\\
+RMS envelope (dB) & 3.83 & [3.28,4.39] & 3.31\\
+Dynamic range (dB) & 3.90 & [3.34,4.50] & 3.17\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:causal} establishes downstream reference sensitivity in the public bridge. The
+raw log-spectral discrepancy is largest for high gain (0.928), while the raw RMS-envelope
+discrepancy is largest for clean tone (5.43 dB); the effect is present in all four techniques.
+The raw bridge predicts held-out target conditions at RMSE 0.109, compared with 0.205 for an
+overall-mean predictor. The four stable metrics closely reproduce the one-rotation pilot after
+changing both reference contents and training-only regularization selection.
+
+The five-direction projection reduces held-out source BA from 82.6\% to 47.3\%. It lowers
+reference-swap RMS and dynamic-range discrepancies by 13.6\% and 18.8\%, respectively, but
+increases exact-target log-spectral, onset, and RMS errors by 53.0\%, 78.1\%, and 77.5\%.
+Consequently it fails the mitigation criterion. The labeled tone-centroid control eliminates
+swap sensitivity and improves those three target errors by 31.7\%, 34.5\%, and 21.0\%, showing
+that reference-specific variation is harmful in this closed three-tone task, but it is not a
+zero-shot solution.
+
+\section{Interpretation and Limitations}
+
+This study passes the representation gate and the public fallback's reference-sensitivity
+gate. It does not yet establish perceptual harm, nor isolate which source factor causes the
+effect.
+
+Four limitations define the claim boundary. First, Guitar-TECHS fully confounds performer,
+instrument, pickup, and session; ``source-combination leakage'' is the only defensible label.
+Second, OpenAmp's Fx encoder and bridge are public proxies, not the proprietary 512-dimensional
+encoder and end-to-end generator in the zero-shot system~\citep{chen2024zeroshot}. Third,
+nominally matched P1/P2 protocol segments are different performances, so a swap changes the
+whole source combination rather than performer identity alone. Fourth, objective output
+discrepancy does not establish audibility. Pitch-contour and vibrato-extent estimates vary
+sharply across reference rotations and tone, consistent with octave/harmonic errors under
+distortion; they are exploratory and excluded from the central robustness claim.
+
+The rapidly narrowing literature further changes the contribution. EG-VAE already introduces
+tone masking and several disentanglement mechanisms~\citep{yeh2026egvae}; these should be
+treated as mitigation baselines, not renamed as novel protection. The distinct contribution of
+\project is the audit--attribution--perception chain and its touch-specific outcomes.
+
+\section{Next Validation}
+
+The public bridge result should be replicated in a published end-to-end reference-conditioned
+model. A preregistered guitarist A/B test must separately rate intended tone match and touch
+preservation, including a no-reference centroid control where meaningful. Event-aligned bend,
+attack, and vibrato annotations should replace the exploratory frame metrics.
+
+To separate player from hardware, the experiment requires either access to GOAT, a crossed
+multi-player/shared-guitar recording, or a small local DI set with fixed Les Paul and pickup but
+deliberately varied articulation. The same public software processors can generate every target
+render, so no physical amplifier or studio is required.
+
+\section{Conclusion}
+
+\project reveals a concrete gap between ``tone-informative'' and ``tone-exclusive.'' Public
+OpenAmp Fx embeddings identify three tones almost perfectly while retaining source and
+technique above chance. A held-out reference swap carries matched-source variation into output
+spectra, onsets, and dynamics. Removing a decodable source subspace reduces some swap effects
+but damages target fidelity, a useful negative result. This is evidence of reference
+sensitivity in a controlled bridge, not proof that a deployed model steals performer touch.
+The decisive next step is end-to-end replication with crossed factors and perceptual validation.
+
+\section*{Reproducibility}
+
+Code, manifest validation, grouped probes, experiment reports, and exact commands are released
+at \url{https://github.com/missing-fundamental/ToneLeak}. Raw datasets, generated audio, local
+paths, model checkpoints, and environments are excluded from Git. OpenAmp remains an external,
+pinned dependency because its repository does not declare a software license as of the audit
+date.
+
+\renewcommand{\bibfont}{\footnotesize}
+\setlength{\bibsep}{1pt plus 0.2ex}
+\bibliographystyle{abbrvnat}
+\bibliography{references}
+
+\end{document}

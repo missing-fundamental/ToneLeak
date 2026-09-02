@@ -1,7 +1,7 @@
 [project]
 name = "toneleak"
 version = "0.1.0"
-description = "Benchmarking performance and source leakage in neural guitar-tone representations"
+description = "Counterfactual auditing of performance leakage in guitar tone models"
 requires-python = ">=3.11"
 dependencies = [
   "jupyterlab",
@@ -12,8 +12,14 @@ dependencies = [
   "scikit-learn",
   "soundfile",
   "torch",
-  "torchaudio",
 ]
+
+[project.scripts]
+toneleak-manifest = "toneleak.manifest:main"
+toneleak-openamp = "toneleak.openamp:main"
+toneleak-representation = "toneleak.representation:main"
+toneleak-causal = "toneleak.causal:main"
+toneleak-reference-gcn = "toneleak.reference_gcn:main"
 
 [tool.ruff]
 line-length = 100

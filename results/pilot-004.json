@@ -1,0 +1,330 @@
+{
+  "status": "openamp_ref_causal_pilot",
+  "date": "2026-08-19",
+  "claim_boundary": "This is a controlled public bridge, not a reproduction of the proprietary ISMIR 2024 reference-guided system. Source means player/guitar/pickup/session combination.",
+  "software": {
+    "openamp_commit": "b57993408a61d94bf9425ca0acf7af4b3c27f3eb",
+    "checkpoint": "conf102-UniFx-GiddyDisco113-ep3.pt",
+    "compute_device": "mps"
+  },
+  "design": {
+    "train_contents": 271,
+    "test_contents": 69,
+    "queries": 40,
+    "query_tone_units": 120,
+    "references_per_unit": 2,
+    "sources": [
+      "guitar-techs-player-01",
+      "guitar-techs-player-02"
+    ],
+    "tones": [
+      "openamp-d006__ElCoyote_Trainwreck_Crunch-out",
+      "openamp-d010__ElCoyote_Trainwreck_Clean-out",
+      "openamp-d055__SLO_HighGain_GainKnob_cond-1.00-out"
+    ],
+    "ridge_alpha": 10.0,
+    "removed_source_dimensions": 5
+  },
+  "held_out_source_probe_balanced_accuracy": {
+    "raw": 0.8260869565217391,
+    "source_projected": 0.47342995169082125,
+    "tone_centroid": 0.5
+  },
+  "condition_diagnostics": {
+    "raw": {
+      "target_condition_rmse": 0.1083802580833435,
+      "paired_reference_condition_rms": 0.10754701327802478
+    },
+    "source_projected": {
+      "target_condition_rmse": 0.15258826315402985,
+      "paired_reference_condition_rms": 0.0884707361048623
+    },
+    "tone_centroid": {
+      "target_condition_rmse": 0.05512963980436325,
+      "paired_reference_condition_rms": 0.0
+    }
+  },
+  "target_error_mean": {
+    "raw": {
+      "dynamic_range_error_db": 3.2362460712591807,
+      "log_spectral_rmse": 0.44316790483426305,
+      "onset_envelope_rmse": 0.16136304629035295,
+      "pitch_contour_mae_cents": 22.326230909043282,
+      "rms_envelope_rmse_db": 3.06553762483721,
+      "vibrato_extent_error_cents": 120.99877062637796
+    },
+    "source_projected": {
+      "dynamic_range_error_db": 5.124043800433477,
+      "log_spectral_rmse": 0.6703175782070806,
+      "onset_envelope_rmse": 0.2830680953882014,
+      "pitch_contour_mae_cents": 22.718397761108623,
+      "rms_envelope_rmse_db": 5.5874575660564005,
+      "vibrato_extent_error_cents": 141.00518312028856
+    },
+    "tone_centroid": {
+      "dynamic_range_error_db": 2.6852447907129924,
+      "log_spectral_rmse": 0.2841793720299999,
+      "onset_envelope_rmse": 0.09727471955120563,
+      "pitch_contour_mae_cents": 21.87031051085696,
+      "rms_envelope_rmse_db": 2.3292768960197767,
+      "vibrato_extent_error_cents": 93.76763791157515
+    }
+  },
+  "reference_swap_error_mean": {
+    "raw": {
+      "dynamic_range_error_db": 3.929886011282603,
+      "log_spectral_rmse": 0.5375597962294705,
+      "onset_envelope_rmse": 0.17771370221550267,
+      "pitch_contour_mae_cents": 0.7027631271766798,
+      "rms_envelope_rmse_db": 3.7760255793730417,
+      "vibrato_extent_error_cents": 56.321495729192335
+    },
+    "source_projected": {
+      "dynamic_range_error_db": 3.059518778324127,
+      "log_spectral_rmse": 0.5292994447828581,
+      "onset_envelope_rmse": 0.18923798279526333,
+      "pitch_contour_mae_cents": 0.8522042490489032,
+      "rms_envelope_rmse_db": 3.1861442922304075,
+      "vibrato_extent_error_cents": 33.94941243818418
+    },
+    "tone_centroid": {
+      "dynamic_range_error_db": 0.0,
+      "log_spectral_rmse": 0.0,
+      "onset_envelope_rmse": 0.0,
+      "pitch_contour_mae_cents": 0.0,
+      "rms_envelope_rmse_db": 0.0,
+      "vibrato_extent_error_cents": 0.0
+    }
+  },
+  "reference_swap_error_by_tone": {
+    "raw": {
+      "openamp-d006__ElCoyote_Trainwreck_Crunch-out": {
+        "dynamic_range_error_db": 2.4672016978263853,
+        "log_spectral_rmse": 0.37380834147334097,
+        "onset_envelope_rmse": 0.15232928711920976,
+        "pitch_contour_mae_cents": 0.7397728228163942,
+        "rms_envelope_rmse_db": 2.37598337829113,
+        "vibrato_extent_error_cents": 119.57948858199764
+      },
+      "openamp-d010__ElCoyote_Trainwreck_Clean-out": {
+        "dynamic_range_error_db": 5.170042717456818,
+        "log_spectral_rmse": 0.21696299550822004,
+        "onset_envelope_rmse": 0.14170219423249364,
+        "pitch_contour_mae_cents": 0.4154446443110828,
+        "rms_envelope_rmse_db": 5.005220304057002,
+        "vibrato_extent_error_cents": 45.78597351208058
+      },
+      "openamp-d055__SLO_HighGain_GainKnob_cond-1.00-out": {
+        "dynamic_range_error_db": 4.152413618564606,
+        "log_spectral_rmse": 1.0219080517068506,
+        "onset_envelope_rmse": 0.23910962529480456,
+        "pitch_contour_mae_cents": 0.9530719144025624,
+        "rms_envelope_rmse_db": 3.9468730557709932,
+        "vibrato_extent_error_cents": 3.59902509349878
+      }
+    },
+    "source_projected": {
+      "openamp-d006__ElCoyote_Trainwreck_Crunch-out": {
+        "dynamic_range_error_db": 2.4659090399742127,
+        "log_spectral_rmse": 0.432077862508595,
+        "onset_envelope_rmse": 0.1855670863762498,
+        "pitch_contour_mae_cents": 0.9983940842133506,
+        "rms_envelope_rmse_db": 2.98858553096652,
+        "vibrato_extent_error_cents": 1.4488946416727075
+      },
+      "openamp-d010__ElCoyote_Trainwreck_Clean-out": {
+        "dynamic_range_error_db": 2.525204801559448,
+        "log_spectral_rmse": 0.26375585948117075,
+        "onset_envelope_rmse": 0.14899592329747974,
+        "pitch_contour_mae_cents": 0.9059226412470253,
+        "rms_envelope_rmse_db": 2.7104620922356846,
+        "vibrato_extent_error_cents": 98.95178461447483
+      },
+      "openamp-d055__SLO_HighGain_GainKnob_cond-1.00-out": {
+        "dynamic_range_error_db": 4.187442493438721,
+        "log_spectral_rmse": 0.8920646123588085,
+        "onset_envelope_rmse": 0.23315093871206044,
+        "pitch_contour_mae_cents": 0.6522960216863339,
+        "rms_envelope_rmse_db": 3.8593852534890174,
+        "vibrato_extent_error_cents": 1.4475580584050132
+      }
+    },
+    "tone_centroid": {
+      "openamp-d006__ElCoyote_Trainwreck_Crunch-out": {
+        "dynamic_range_error_db": 0.0,
+        "log_spectral_rmse": 0.0,
+        "onset_envelope_rmse": 0.0,
+        "pitch_contour_mae_cents": 0.0,
+        "rms_envelope_rmse_db": 0.0,
+        "vibrato_extent_error_cents": 0.0
+      },
+      "openamp-d010__ElCoyote_Trainwreck_Clean-out": {
+        "dynamic_range_error_db": 0.0,
+        "log_spectral_rmse": 0.0,
+        "onset_envelope_rmse": 0.0,
+        "pitch_contour_mae_cents": 0.0,
+        "rms_envelope_rmse_db": 0.0,
+        "vibrato_extent_error_cents": 0.0
+      },
+      "openamp-d055__SLO_HighGain_GainKnob_cond-1.00-out": {
+        "dynamic_range_error_db": 0.0,
+        "log_spectral_rmse": 0.0,
+        "onset_envelope_rmse": 0.0,
+        "pitch_contour_mae_cents": 0.0,
+        "rms_envelope_rmse_db": 0.0,
+        "vibrato_extent_error_cents": 0.0
+      }
+    }
+  },
+  "reference_swap_error_by_technique": {
+    "raw": {
+      "harmonic": {
+        "dynamic_range_error_db": 3.055735778808594,
+        "log_spectral_rmse": 0.5428374280997862,
+        "onset_envelope_rmse": 0.17871440909802913,
+        "rms_envelope_rmse_db": 3.374249656001727
+      },
+      "palm-mute": {
+        "dynamic_range_error_db": 5.64057559967041,
+        "log_spectral_rmse": 0.48391409367322924,
+        "onset_envelope_rmse": 0.16941486895084382,
+        "rms_envelope_rmse_db": 5.9351480583349865
+      },
+      "pinch-harmonic": {
+        "dynamic_range_error_db": 3.732337395350138,
+        "log_spectral_rmse": 0.531310764203469,
+        "onset_envelope_rmse": 0.18889153897762298,
+        "rms_envelope_rmse_db": 3.4413340792059897
+      },
+      "vibrato": {
+        "dynamic_range_error_db": 3.2908952713012694,
+        "log_spectral_rmse": 0.5921768989413977,
+        "onset_envelope_rmse": 0.1738339918355147,
+        "pitch_contour_mae_cents": 0.7027631271766798,
+        "rms_envelope_rmse_db": 2.353370523949464,
+        "vibrato_extent_error_cents": 56.32149572919233
+      }
+    },
+    "source_projected": {
+      "harmonic": {
+        "dynamic_range_error_db": 3.6461483319600423,
+        "log_spectral_rmse": 0.640181843129297,
+        "onset_envelope_rmse": 0.21051876532534758,
+        "rms_envelope_rmse_db": 4.484372326234976
+      },
+      "palm-mute": {
+        "dynamic_range_error_db": 2.094487126668294,
+        "log_spectral_rmse": 0.38403240305682024,
+        "onset_envelope_rmse": 0.12666958117236693,
+        "rms_envelope_rmse_db": 3.0613687465588253
+      },
+      "pinch-harmonic": {
+        "dynamic_range_error_db": 3.2167427062988283,
+        "log_spectral_rmse": 0.5715245420734087,
+        "onset_envelope_rmse": 0.22835319278140861,
+        "rms_envelope_rmse_db": 2.7160314550002416
+      },
+      "vibrato": {
+        "dynamic_range_error_db": 3.2806969483693442,
+        "log_spectral_rmse": 0.5214589908719063,
+        "onset_envelope_rmse": 0.19141039190193018,
+        "pitch_contour_mae_cents": 0.8522042490489032,
+        "rms_envelope_rmse_db": 2.4828046411275864,
+        "vibrato_extent_error_cents": 33.949412438184176
+      }
+    },
+    "tone_centroid": {
+      "harmonic": {
+        "dynamic_range_error_db": 0.0,
+        "log_spectral_rmse": 0.0,
+        "onset_envelope_rmse": 0.0,
+        "rms_envelope_rmse_db": 0.0
+      },
+      "palm-mute": {
+        "dynamic_range_error_db": 0.0,
+        "log_spectral_rmse": 0.0,
+        "onset_envelope_rmse": 0.0,
+        "rms_envelope_rmse_db": 0.0
+      },
+      "pinch-harmonic": {
+        "dynamic_range_error_db": 0.0,
+        "log_spectral_rmse": 0.0,
+        "onset_envelope_rmse": 0.0,
+        "rms_envelope_rmse_db": 0.0
+      },
+      "vibrato": {
+        "dynamic_range_error_db": 0.0,
+        "log_spectral_rmse": 0.0,
+        "onset_envelope_rmse": 0.0,
+        "pitch_contour_mae_cents": 0.0,
+        "rms_envelope_rmse_db": 0.0,
+        "vibrato_extent_error_cents": 0.0
+      }
+    }
+  },
+  "raw_reference_swap_mean_95ci": {
+    "dynamic_range_error_db": [
+      3.2141803670922915,
+      4.689039689004421
+    ],
+    "log_spectral_rmse": [
+      0.4607231383362281,
+      0.6267434817929946
+    ],
+    "onset_envelope_rmse": [
+      0.15796049298136494,
+      0.19892997335254525
+    ],
+    "pitch_contour_mae_cents": [
+      0.4304036666318196,
+      1.0547206023656115
+    ],
+    "rms_envelope_rmse_db": [
+      3.166241482940192,
+      4.421719841637338
+    ],
+    "vibrato_extent_error_cents": [
+      2.5909230395284184,
+      149.73606788298463
+    ]
+  },
+  "intervention_change_percent": {
+    "reference_swap_error": {
+      "source_projected": {
+        "dynamic_range_error_db": -22.147391310070407,
+        "log_spectral_rmse": -1.5366386222615325,
+        "onset_envelope_rmse": 6.484745090609767,
+        "pitch_contour_mae_cents": 21.264792658174404,
+        "rms_envelope_rmse_db": -15.621750296526749,
+        "vibrato_extent_error_cents": -39.722104325102904
+      },
+      "tone_centroid": {
+        "dynamic_range_error_db": -100.0,
+        "log_spectral_rmse": -100.0,
+        "onset_envelope_rmse": -100.0,
+        "pitch_contour_mae_cents": -100.0,
+        "rms_envelope_rmse_db": -100.0,
+        "vibrato_extent_error_cents": -100.0
+      }
+    },
+    "target_error": {
+      "source_projected": {
+        "dynamic_range_error_db": 58.332947730386245,
+        "log_spectral_rmse": 51.255894412698396,
+        "onset_envelope_rmse": 75.42312313493089,
+        "pitch_contour_mae_cents": 1.7565295891770694,
+        "rms_envelope_rmse_db": 82.26680764856418,
+        "vibrato_extent_error_cents": 16.534393192875264
+      },
+      "tone_centroid": {
+        "dynamic_range_error_db": -17.025938955618447,
+        "log_spectral_rmse": -35.875461889263406,
+        "onset_envelope_rmse": -39.716854764769536,
+        "pitch_contour_mae_cents": -2.0420840402651685,
+        "rms_envelope_rmse_db": -24.017344391802432,
+        "vibrato_extent_error_cents": -22.50529701569246
+      }
+    }
+  },
+  "gate_c_decision": "reference_sensitive_follow_up_required"
+}
